@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>中文 ↔ Deutsch</title>
+<!-- China-kompatible Schriften: kein Google Fonts, nur System-Fonts -->
+<style>
+/* Noto Sans SC Fallback-Stack: funktioniert ohne Internet */
+body { font-family: -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+.noto-zh { font-family: 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans CN', sans-serif; }
+</style>
+<!-- pinyinPro via jsdelivr (hat China-CDN-Mirror) -->
+<script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3/dist/index.min.js"></script>
+<!-- Tesseract.js für Chinesische Schriftzeichenerkennung (OCR) -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<!-- PWA -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1a1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Übersetzer">
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('/sw.js').then(r=>{
+      console.log('SW registered');
+    }).catch(e=>console.log('SW error',e));
+  });
+}
+// Offline banner
+window.addEventListener('online', ()=>document.getElementById('offlineBanner')?.remove());
+window.addEventListener('offline',()=>{
+  if(!document.getElementById('offlineBanner')){
+    const b=document.createElement('div');
+    b.id='offlineBanner';
+    b.style.cssText='position:fixed;top:0;left:0;right:0;background:#e04040;color:white;text-align:center;padding:.5rem;font-size:.82rem;z-index:999;font-family:sans-serif';
+    b.textContent='Offline – Übersetzung & Sprache nicht verfügbar. Vokabeln & Grammatik funktionieren.';
+    document.body.prepend(b);
+  }
+});
+</script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --de:#1a3a5c;--de-light:#e8f0f8;
+  --zh:#8b1a1a;--zh-light:#fdf0ec;
+  --teal:#18b8b8;--teal-light:#e0f7f7;
+  --green:#2a6b3a;--green-light:#e8f5ec;
+  --orange:#b86010;--orange-light:#fef3e2;
+  --bg:#f5f2ed;--card:#fff;
+  --text:#1a1410;--text-soft:#555050;--text-faint:#999490;
+  --border:#e0d8d0;--shadow:0 4px 24px rgba(0,0,0,0.07);--radius:18px;
+  --nav-h:90px;
+}
+body{font-family:-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;padding-bottom:var(--nav-h)}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.4rem;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20;gap:.75rem}
+.h-left{display:flex;align-items:center;gap:.65rem}
+.h-title{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-soft)}
+.sound-toggle{display:flex;align-items:center;gap:.45rem;background:var(--bg);border:1px solid var(--border);border-radius:30px;padding:.35rem .75rem .35rem .55rem;cursor:pointer;user-select:none;transition:background .15s;flex-shrink:0}
+.sound-toggle:hover{background:#ece8e2}
+.t-lbl{font-size:.72rem;font-family:'SF Mono','Consolas','Courier New',monospace;color:var(--text-soft)}
+.sound-toggle.off .t-icon{opacity:.3}
+.sound-toggle.off .t-lbl{text-decoration:line-through;opacity:.4}
+
+/* NAV */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;height:var(--nav-h);background:#1a1410;display:flex;z-index:20;box-shadow:0 -2px 20px rgba(0,0,0,0.3)}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;border:none;background:none;cursor:pointer;padding:.5rem .2rem;color:rgba(255,255,255,0.3);font-size:.72rem;font-family:'SF Mono','Consolas','Courier New',monospace;letter-spacing:.05em;text-transform:uppercase;transition:color .15s}
+.nav-btn svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.nav-btn.active{color:var(--teal)}
+.n-badge{background:var(--teal);color:#1a1410;font-size:.58rem;border-radius:10px;padding:.09rem .35rem;margin-left:.18rem;font-family:'SF Mono','Consolas','Courier New',monospace;font-weight:600}
+
+/* PAGES */
+.page{display:none;flex:1;padding:1.2rem;max-width:620px;width:100%;margin:0 auto}
+.page.active{display:flex;flex-direction:column;gap:1rem}
+
+/* TRANSLATOR */
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.speak-btn{border:none;border-radius:var(--radius);padding:1.8rem 1rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.55rem;transition:transform .15s,box-shadow .15s;box-shadow:var(--shadow)}
+.speak-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,0.14)}
+.speak-btn.recording{animation:pb 1.2s ease-out infinite}
+@keyframes pb{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+.btn-de{background:var(--de);color:white}
+.btn-zh{background:var(--zh);color:white}
+.btn-de.recording{background:#0f2540}
+.btn-zh.recording{background:#5a0f0f}
+.btn-lang{font-size:1.6rem;font-weight:700}
+.btn-lang-zh{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:1.9rem}
+.btn-sub{font-size:1.1rem;opacity:.85;letter-spacing:.03em}
+.mic svg{width:26px;height:26px;fill:none;stroke:rgba(255,255,255,0.8);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hint{text-align:center;font-size:.85rem;color:var(--text-faint);font-family:'SF Mono','Consolas','Courier New',monospace}
+
+/* OCR */
+.ocr-toggle-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--card);border:1px solid var(--border);border-radius:30px;padding:.5rem 1.2rem;cursor:pointer;font-size:.88rem;color:var(--text-soft);transition:all .15s;align-self:center}
+.ocr-toggle-btn:hover{background:var(--bg);border-color:var(--teal);color:var(--teal)}
+.ocr-toggle-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ocr-area{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem 1.3rem;display:none;flex-direction:column;gap:.85rem}
+.ocr-area.show{display:flex}
+.ocr-lbl{font-family:'SF Mono','Consolas',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-soft)}
+/* Mode tabs */
+.ocr-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.ocr-tab{border:1.5px solid var(--border);border-radius:12px;padding:.7rem;cursor:pointer;text-align:center;background:var(--bg);font-size:.9rem;color:var(--text-soft);transition:all .15s;font-weight:500}
+.ocr-tab:hover{border-color:var(--teal);color:var(--teal)}
+.ocr-tab.active{background:var(--teal);color:white;border-color:var(--teal)}
+/* Photo mode */
+.ocr-upload-btn{display:flex;align-items:center;justify-content:center;gap:.6rem;border:2px dashed var(--border);border-radius:12px;padding:1.4rem;cursor:pointer;transition:all .2s;color:var(--text-soft);font-size:.92rem;background:var(--bg)}
+.ocr-upload-btn:hover{border-color:var(--teal);color:var(--teal);background:var(--teal-light)}
+.ocr-upload-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ocr-btn-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.ocr-upload-btn.half{padding:1.1rem .5rem;flex-direction:column;gap:.4rem;font-size:.82rem;text-align:center}
+.ocr-upload-btn.half svg{width:26px;height:26px}
+.ocr-preview{max-width:100%;border-radius:10px;border:1px solid var(--border);display:none;max-height:200px;object-fit:contain}
+.ocr-preview.show{display:block}
+.ocr-progress{font-size:.85rem;color:var(--text-soft);display:flex;align-items:center;gap:.55rem}
+.ocr-result-box{display:none;flex-direction:column;gap:.6rem}
+.ocr-result-box.show{display:flex}
+.ocr-result-text{font-family:'PingFang SC','Microsoft YaHei UI','Noto Sans SC',sans-serif;font-size:2rem;font-weight:500;color:var(--text);line-height:1.4;padding:.75rem;background:var(--bg);border-radius:10px;border:1px solid var(--border)}
+.ocr-btns{display:flex;gap:.5rem;flex-wrap:wrap}
+.ocr-use-btn{background:var(--teal);color:white;border:none;border-radius:10px;padding:.55rem 1.1rem;font-size:.88rem;font-weight:600;cursor:pointer}
+.ocr-use-btn:hover{opacity:.88}
+.ocr-copy-btn{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:.55rem 1.1rem;font-size:.88rem;cursor:pointer;color:var(--text-soft)}
+/* Live mode */
+.ocr-video-wrap{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.ocr-video{width:100%;height:100%;object-fit:cover;display:block}
+.ocr-scan-overlay{position:absolute;inset:0;pointer-events:none}
+/* Scanning frame corners */
+.ocr-scan-frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-52%);width:75%;height:45%;border-radius:4px}
+.ocr-scan-frame::before,.ocr-scan-frame::after{content:'';position:absolute;width:20px;height:20px;border-color:var(--teal);border-style:solid}
+.ocr-scan-frame::before{top:0;left:0;border-width:2.5px 0 0 2.5px;border-radius:3px 0 0 0}
+.ocr-scan-frame::after{top:0;right:0;border-width:2.5px 2.5px 0 0;border-radius:0 3px 0 0}
+.ocr-scan-frame-b{position:absolute;top:50%;left:50%;transform:translate(-50%,-52%);width:75%;height:45%}
+.ocr-scan-frame-b::before,.ocr-scan-frame-b::after{content:'';position:absolute;width:20px;height:20px;border-color:var(--teal);border-style:solid}
+.ocr-scan-frame-b::before{bottom:0;left:0;border-width:0 0 2.5px 2.5px;border-radius:0 0 0 3px}
+.ocr-scan-frame-b::after{bottom:0;right:0;border-width:0 2.5px 2.5px 0;border-radius:0 0 3px 0}
+.ocr-scan-line{position:absolute;left:12.5%;width:75%;height:2px;background:linear-gradient(90deg,transparent,var(--teal),transparent);top:50%;transform:translateY(-50%);animation:scan-move 2s ease-in-out infinite;opacity:.7}
+@keyframes scan-move{0%,100%{transform:translateY(-120%);}50%{transform:translateY(120%)}}
+.ocr-live-badge{position:absolute;top:.6rem;left:.6rem;background:rgba(0,0,0,.6);color:white;font-size:.65rem;font-family:'SF Mono','Consolas',monospace;letter-spacing:.1em;text-transform:uppercase;padding:.25rem .5rem;border-radius:6px;display:flex;align-items:center;gap:.35rem}
+.ocr-live-dot{width:7px;height:7px;border-radius:50%;background:#e04040;animation:blink 1.2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.ocr-live-status{position:absolute;bottom:.6rem;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.65);color:white;font-size:.72rem;padding:.25rem .7rem;border-radius:20px;white-space:nowrap}
+/* Live result */
+.ocr-live-result{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:.85rem 1rem;min-height:60px;display:flex;flex-direction:column;gap:.4rem}
+.ocr-live-zh{font-family:'PingFang SC','Microsoft YaHei UI','Noto Sans SC',sans-serif;font-size:2.2rem;font-weight:500;color:var(--text);line-height:1.3;word-break:break-all}
+.ocr-live-placeholder{font-size:.88rem;color:var(--text-faint)}
+.ocr-live-actions{display:flex;gap:.5rem;margin-top:.3rem}
+.ocr-stop-btn{background:none;border:1px solid #e8c0c0;color:#a04040;border-radius:20px;padding:.28rem .75rem;font-size:.72rem;cursor:pointer}
+
+/* PINYIN INPUT */
+.py-toggle-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--card);border:1px solid var(--border);border-radius:30px;padding:.5rem 1.2rem;cursor:pointer;font-size:.88rem;color:var(--text-soft);transition:all .15s;align-self:center}
+.py-toggle-btn:hover{background:var(--bg);border-color:var(--teal);color:var(--teal)}
+.py-toggle-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.py-input-area{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem 1.3rem;display:none;flex-direction:column;gap:.75rem}
+.py-input-area.show{display:flex}
+.py-ia-lbl{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-soft)}
+.py-ia-hint{font-size:.85rem;color:var(--text-faint);line-height:1.6}
+.py-ia-hint code{background:var(--bg);padding:.15rem .4rem;border-radius:4px;font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.8rem;color:var(--text)}
+.py-row{display:flex;gap:.55rem}
+.py-field{flex:1;font-family:'SF Mono','Consolas','Courier New',monospace;font-size:1.05rem;padding:.6rem .9rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
+.py-field:focus{outline:none;border-color:var(--teal)}
+.py-go{background:var(--teal);color:white;border:none;border-radius:10px;padding:.6rem 1.1rem;font-size:.95rem;font-weight:600;cursor:pointer}
+.py-go:hover{opacity:.88}
+.py-result{display:none;flex-direction:column;gap:0;animation:up .28s ease}
+.py-result.show{display:flex}
+.py-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.py-row2{display:flex;gap:.55rem}
+.py-card-half{padding:.95rem 1.2rem;border-bottom:1px solid var(--border)}
+.py-card-half:last-child{border-bottom:none}
+.py-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem}
+.py-card-badge{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;padding:.2rem .48rem;border-radius:20px}
+.bdg-py{background:var(--teal-light);color:var(--teal)}
+.py-card-actions{display:flex;gap:.25rem}
+.py-card-btn{background:none;border:none;cursor:pointer;padding:.25rem;border-radius:8px;opacity:.38;transition:opacity .15s;display:flex}
+.py-card-btn:hover{opacity:1}
+.py-card-btn.saved svg{stroke:var(--teal)}
+.py-card-btn.saved{opacity:1}
+.py-card-btn svg{width:18px;height:18px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.py-marks-txt{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:1.1rem;color:var(--text);letter-spacing:.05em}
+.py-zh-txt{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:3.8rem;font-weight:500;color:var(--text);line-height:1.2;letter-spacing:.04em}
+.py-de-txt{font-size:1.1rem;color:var(--text);line-height:1.6}
+.py-loading{font-size:.88rem;color:var(--text-faint);display:flex;align-items:center;gap:.5rem}
+
+/* RESULT CARD */
+.result-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;animation:up .28s ease;border:1px solid var(--border)}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.r-half{padding:1.1rem 1.4rem}
+.r-half+.r-half{border-top:1px solid var(--border)}
+.r-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:.55rem}
+.badge{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.65rem;letter-spacing:.11em;text-transform:uppercase;padding:.22rem .5rem;border-radius:20px}
+.bdg-de{background:var(--de-light);color:var(--de)}
+.bdg-zh{background:var(--zh-light);color:var(--zh)}
+.r-actions{display:flex;align-items:center;gap:.3rem}
+.icon-btn{background:none;border:none;cursor:pointer;padding:.28rem;border-radius:8px;opacity:.35;transition:opacity .15s;display:flex;flex-shrink:0}
+.icon-btn:hover{opacity:1}
+.icon-btn.hidden{display:none}
+.icon-btn svg{width:18px;height:18px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.save-btn.saved{opacity:1}.save-btn.saved svg{stroke:var(--teal)}
+.r-orig{font-size:1.15rem;line-height:1.6;color:var(--text)}
+.r-trans{font-size:1.4rem;line-height:1.45;font-weight:500;color:var(--text)}
+.r-trans-zh{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:5.5rem;font-weight:500;letter-spacing:.04em;line-height:1.15;color:var(--text)}
+/* PINYIN - schwarz, kein Kursiv */
+.r-pinyin{margin-top:.55rem;font-size:1.2rem;color:var(--text);letter-spacing:.05em;font-style:normal;font-weight:400}
+
+.loading-card{background:var(--card);border-radius:var(--radius);padding:1.3rem;text-align:center;color:var(--text-soft);font-size:.95rem;display:flex;align-items:center;justify-content:center;gap:.65rem;border:1px solid var(--border)}
+.spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--teal);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.interim-card{background:var(--card);border:1px dashed var(--border);border-radius:var(--radius);padding:1rem 1.3rem;font-size:1.2rem;color:var(--text-soft);min-height:54px;display:none}
+.interim-card.show{display:block}
+.err-card{background:#fdf0f0;border:1px solid #e8c0c0;border-radius:var(--radius);padding:1rem 1.3rem;color:#a04040;font-size:.95rem;display:none}
+.err-card.show{display:block}
+.no-support{background:#fff8e8;border:1px solid #f0d870;border-radius:var(--radius);padding:1.1rem 1.3rem;color:#7a6010;font-size:.92rem;line-height:1.6;display:none}
+.no-support.show{display:block}
+
+/* EU TRANSLATOR */
+.eu-lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.eu-lang-btn{border:1.5px solid var(--border);border-radius:14px;padding:.8rem .5rem;cursor:pointer;text-align:center;background:var(--card);transition:all .15s;display:flex;flex-direction:column;align-items:center;gap:.3rem}
+.eu-lang-btn:hover{border-color:var(--teal);background:var(--teal-light)}
+.eu-lang-btn.active{border-color:var(--teal);background:var(--teal-light);box-shadow:0 0 0 2px var(--teal)}
+.eu-lang-flag{font-size:1.6rem;line-height:1}
+.eu-lang-name{font-size:.88rem;font-weight:600;color:var(--text)}
+.eu-lang-native{font-size:.75rem;color:var(--text-soft)}
+.eu-speak-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.eu-speak-btn{border:none;border-radius:var(--radius);padding:1.4rem .75rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.5rem;transition:transform .15s,box-shadow .15s;box-shadow:var(--shadow)}
+.eu-speak-btn:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,0,0,0.12)}
+.eu-speak-btn.recording{animation:pb 1.2s ease-out infinite}
+.eu-speak-btn-a{background:var(--de);color:white}
+.eu-speak-btn-b{background:#2a5c3a;color:white}
+.eu-speak-btn-a.recording{background:#0f2540}
+.eu-speak-btn-b.recording{background:#1a3a25}
+.eu-btn-lang{font-size:1.1rem;font-weight:700}
+.eu-btn-sub{font-size:.85rem;opacity:.8}
+.eu-mic svg{width:20px;height:20px;fill:none;stroke:rgba(255,255,255,.8);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eu-interim{background:var(--card);border:1px dashed var(--border);border-radius:var(--radius);padding:.85rem 1.2rem;font-size:1.1rem;color:var(--text-soft);min-height:50px;display:none}
+.eu-interim.show{display:block}
+.eu-result-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;animation:up .28s ease;border:1px solid var(--border)}
+.eu-r-half{padding:1rem 1.3rem}
+.eu-r-half+.eu-r-half{border-top:1px solid var(--border)}
+.eu-r-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:.45rem}
+.eu-orig{font-size:1.1rem;line-height:1.6;color:var(--text)}
+.eu-trans{font-size:1.5rem;font-weight:500;color:var(--text);line-height:1.5}
+
+/* GRAMMAR */
+.gram-search-input{width:100%;padding:.65rem 1rem;border:1px solid var(--border);border-radius:12px;background:var(--card);font-size:.95rem;color:var(--text);font-family:-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif}
+.gram-search-input:focus{outline:none;border-color:var(--teal)}
+.gram-cats{display:flex;gap:.4rem;flex-wrap:wrap}
+.gram-cat{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:.3rem .75rem;font-size:.78rem;font-family:'SF Mono','Consolas','Courier New',monospace;cursor:pointer;color:var(--text-soft);transition:all .15s}
+.gram-cat.active{background:var(--teal-light);border-color:var(--teal);color:var(--teal)}
+.gram-list{display:flex;flex-direction:column;gap:.8rem}
+.gram-card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;cursor:pointer;transition:box-shadow .15s}
+.gram-card:hover{box-shadow:var(--shadow)}
+.gram-head{display:flex;align-items:center;gap:.75rem;padding:.9rem 1.1rem}
+.gram-tag{font-size:.65rem;font-family:'SF Mono','Consolas','Courier New',monospace;letter-spacing:.08em;text-transform:uppercase;padding:.22rem .55rem;border-radius:20px;flex-shrink:0}
+.gt-vergleich{background:var(--zh-light);color:var(--zh)}
+.gt-struktur{background:var(--de-light);color:var(--de)}
+.gt-partikel{background:var(--green-light);color:var(--green)}
+.gt-satzbau{background:var(--orange-light);color:var(--orange)}
+.gram-title{font-weight:600;font-size:1rem;flex:1;color:var(--text)}
+.gram-char{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:1.7rem;font-weight:500;color:var(--text);line-height:1}
+.gram-expand{width:20px;height:20px;stroke:var(--text-faint);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;flex-shrink:0}
+.gram-card.open .gram-expand{transform:rotate(180deg)}
+.gram-body{display:none;padding:0 1.1rem 1.1rem;border-top:1px solid var(--border)}
+.gram-card.open .gram-body{display:block}
+.gram-rule{font-size:.95rem;color:var(--text-soft);line-height:1.7;margin:.7rem 0 .6rem}
+.gram-rule strong{color:var(--text);font-weight:600}
+.gram-pattern{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.85rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.55rem .85rem;color:var(--text);margin-bottom:.85rem}
+.gram-examples{display:flex;flex-direction:column;gap:.65rem}
+.gram-ex{background:var(--bg);border-radius:10px;padding:.8rem 1rem}
+.ge-label{font-size:.65rem;font-family:'SF Mono','Consolas','Courier New',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--text-faint);margin-bottom:.25rem}
+.ge-de{font-size:.92rem;color:var(--text-soft);margin-bottom:.4rem}
+.ge-zh{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:1.55rem;font-weight:400;color:var(--text);line-height:1.35}
+.ge-py{font-size:.9rem;color:var(--text);margin-top:.25rem}
+
+/* VOCAB */
+.page-header{display:flex;align-items:center;justify-content:space-between;padding:.15rem 0}
+.page-title{font-size:1.2rem;font-weight:600;color:var(--text)}
+.sub-btn{background:none;border:1px solid var(--border);border-radius:20px;padding:.28rem .8rem;font-size:.75rem;color:var(--text-soft);cursor:pointer;font-family:'SF Mono','Consolas','Courier New',monospace;transition:all .15s}
+.sub-btn:hover{background:var(--bg)}
+.sub-btn.danger:hover{border-color:#e8c0c0;color:#a04040;background:#fdf0f0}
+.empty-state{text-align:center;padding:2.5rem 1rem;color:var(--text-faint)}
+.empty-icon{font-size:2.5rem;margin-bottom:.75rem}
+.empty-txt{font-size:.95rem;line-height:1.7}
+.vocab-list{display:flex;flex-direction:column;gap:.65rem}
+.vocab-item{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.65rem}
+.vi-top{display:flex;align-items:flex-start;gap:.75rem}
+.vi-main{flex:1;min-width:0}
+.vi-dir{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;padding:.15rem .42rem;border-radius:4px;margin-bottom:.42rem;display:inline-block}
+.vi-dir-de{background:var(--de-light);color:var(--de)}
+.vi-dir-zh{background:var(--zh-light);color:var(--zh)}
+.vi-zh{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:2.4rem;font-weight:500;letter-spacing:.04em;line-height:1.25;color:var(--text)}
+.vi-pinyin{font-size:1rem;color:var(--text);margin-top:.15rem;font-style:normal}
+.vi-de{font-size:.95rem;color:var(--text-soft);margin-top:.28rem}
+.vi-btns{display:flex;gap:.3rem;flex-shrink:0;margin-top:.15rem}
+.vi-btn{background:none;border:none;cursor:pointer;padding:.28rem;border-radius:8px;opacity:.3;transition:opacity .15s;display:flex}
+.vi-btn:hover{opacity:1}
+.vi-btn svg{width:17px;height:17px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vi-btn.del svg{stroke:#a04040}
+.vi-btn.spk svg{stroke:var(--teal)}
+.vi-btn.spk{opacity:.45}
+/* Pinyin edit row */
+.vi-py-edit{display:none;gap:.4rem;align-items:center}
+.vi-py-edit.show{display:flex}
+.vi-py-input{flex:1;font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.82rem;padding:.38rem .65rem;border:1px solid var(--teal);border-radius:8px;background:var(--bg);color:var(--text)}
+.vi-py-input:focus{outline:none}
+.vi-py-hint{font-size:.7rem;color:var(--text-faint);font-family:'SF Mono','Consolas','Courier New',monospace}
+.vi-py-save{background:var(--teal);color:white;border:none;border-radius:7px;padding:.35rem .7rem;font-size:.75rem;font-weight:600;cursor:pointer}
+.vi-py-cancel{background:none;border:1px solid var(--border);border-radius:7px;padding:.35rem .7rem;font-size:.75rem;cursor:pointer;color:var(--text-soft)}
+.del-btn{display:none}/* hide old del-btn, replaced by vi-btn */
+
+/* PRESET VOCAB */
+.preset-box{background:linear-gradient(135deg,#1a1410 0%,#2a3a2a 100%);border-radius:14px;padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.6rem;color:white}
+.preset-title{font-size:1rem;font-weight:600;letter-spacing:.02em}
+.preset-desc{font-size:.82rem;opacity:.75;line-height:1.5}
+.preset-cats{display:flex;flex-wrap:wrap;gap:.35rem}
+.preset-cat{background:rgba(255,255,255,.12);border-radius:20px;padding:.2rem .55rem;font-size:.72rem;letter-spacing:.03em}
+.preset-load-btn{background:var(--teal);color:white;border:none;border-radius:10px;padding:.6rem 1.2rem;font-size:.88rem;font-weight:600;cursor:pointer;align-self:flex-start;transition:opacity .15s}
+.preset-load-btn:hover{opacity:.85}
+.preset-load-btn:disabled{opacity:.4;cursor:not-allowed}
+/* VOCAB CATEGORY HEADER */
+.vocab-cat-header{display:flex;align-items:center;gap:.6rem;padding:.5rem 0 .2rem;margin-top:.4rem}
+.vocab-cat-label{font-size:.72rem;font-family:'SF Mono','Consolas',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--text-faint)}
+.vocab-cat-line{flex:1;height:1px;background:var(--border)}
+
+/* SYNC UI */
+.sync-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.7rem}
+.sync-title{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-soft)}
+.sync-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.sync-tab{padding:.5rem;border:1px solid var(--border);border-radius:8px;background:none;font-size:.82rem;cursor:pointer;color:var(--text-soft);transition:all .15s;font-family:-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif}
+.sync-tab.active{background:var(--teal);color:white;border-color:var(--teal)}
+.sync-panel{display:none;flex-direction:column;gap:.55rem}
+.sync-panel.show{display:flex}
+.sync-hint{font-size:.8rem;color:var(--text-faint);line-height:1.55}
+.sync-code{width:100%;font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.75rem;padding:.55rem .75rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);resize:none;line-height:1.5;min-height:72px}
+.sync-code:focus{outline:none;border-color:var(--teal)}
+.sync-row{display:flex;gap:.45rem}
+.sync-btn{background:var(--teal);color:white;border:none;border-radius:8px;padding:.5rem 1rem;font-size:.82rem;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.sync-btn:hover{opacity:.88}
+.sync-btn.secondary{background:var(--bg);border:1px solid var(--border);color:var(--text-soft)}
+.sync-btn.secondary:hover{background:#ece8e2}
+.sync-msg{font-size:.8rem;margin-top:.1rem;display:none}
+.sync-msg.ok{color:var(--green);display:block}
+.sync-msg.err{color:#a04040;display:block}
+
+/* PRACTICE SPEECH */
+.fc-input-row{display:flex;gap:.55rem;align-items:center;justify-content:center;margin-top:.2rem}
+.fc-mic-btn{width:64px;height:64px;border-radius:50%;border:2px solid var(--teal);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.fc-mic-btn:hover{background:var(--teal-light);transform:scale(1.05)}
+.fc-mic-btn.listening{background:var(--teal);border-color:var(--teal);animation:pb 1.2s ease-out infinite}
+.fc-mic-btn.listening svg{stroke:white}
+.fc-mic-btn svg{width:26px;height:26px;stroke:var(--teal);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fc-or{font-size:.75rem;color:var(--text-faint);font-family:'SF Mono','Consolas','Courier New',monospace}
+.fc-reveal-btn{background:none;border:1px solid var(--border);border-radius:20px;padding:.45rem 1rem;font-size:.82rem;color:var(--text-soft);cursor:pointer;transition:all .15s}
+.fc-reveal-btn:hover{background:var(--bg)}
+.fc-interim{font-size:.95rem;color:var(--text-faint);font-style:normal;min-height:1.4em;text-align:center;font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;padding:.2rem .5rem}
+.fc-result{border-radius:14px;padding:1rem 1.3rem;text-align:center;display:none;flex-direction:column;gap:.5rem;animation:up .25s ease}
+.fc-result.show{display:flex}
+.fc-result.correct{background:#e8f5ec;border:1.5px solid #a8d8b0}
+.fc-result.wrong{background:#fdf0f0;border:1.5px solid #e8c0c0}
+.fc-result-icon{font-size:1.8rem;line-height:1}
+.fc-result-spoken{font-size:.88rem;color:var(--text-soft)}
+.fc-result-spoken span{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif}
+.fc-result-correct{font-size:.88rem;color:var(--text-soft)}
+.fc-result-correct span{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-weight:500;color:var(--text)}
+.prac-label{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text-soft);margin-bottom:.4rem}
+.dir-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.dir-opt{border:1.5px solid var(--border);border-radius:12px;padding:.85rem;cursor:pointer;text-align:center;transition:all .15s;background:var(--card);font-size:.95rem;color:var(--text-soft);line-height:1.4}
+.dir-opt.sel{border-color:var(--teal);background:var(--teal-light);color:var(--teal);font-weight:500}
+.start-btn{background:var(--teal);color:white;border:none;border-radius:14px;padding:.95rem;font-size:1rem;font-weight:600;cursor:pointer;transition:opacity .15s}
+.start-btn:hover{opacity:.88}
+.start-btn:disabled{opacity:.32;cursor:not-allowed}
+.fc-wrap{display:flex;flex-direction:column;gap:.9rem}
+.fc-progress{display:flex;align-items:center;justify-content:space-between;font-size:.78rem;color:var(--text-faint);font-family:'SF Mono','Consolas','Courier New',monospace}
+.fc-bar{flex:1;height:4px;background:var(--border);border-radius:2px;margin:0 .75rem;overflow:hidden}
+.fc-fill{height:100%;background:var(--teal);border-radius:2px;transition:width .3s}
+.flashcard{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:2rem 1.5rem;text-align:center;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;cursor:pointer;transition:transform .15s}
+.flashcard:hover{transform:translateY(-2px)}
+.fc-lbl{font-family:'SF Mono','Consolas','Courier New',monospace;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text-faint)}
+.fc-prompt-zh{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:3.8rem;font-weight:500;letter-spacing:.06em;color:var(--text);line-height:1.2}
+.fc-prompt-de{font-size:1.7rem;font-weight:500;color:var(--text);line-height:1.4}
+.fc-tap{font-size:.85rem;color:var(--text-faint)}
+.fc-answer{display:none;flex-direction:column;align-items:center;gap:.4rem;border-top:1px solid var(--border);padding-top:.8rem;margin-top:.25rem;width:100%}
+.fc-answer.show{display:flex}
+.fc-a-zh{font-family:'PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:2.5rem;font-weight:500;color:var(--text)}
+.fc-a-py{font-size:1rem;color:var(--text)}
+.fc-a-de{font-size:1.1rem;color:var(--text-soft)}
+.fc-btns{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.fc-btn{border:none;border-radius:14px;padding:.85rem;font-size:.95rem;font-weight:600;cursor:pointer}
+.fc-again{background:#f0e8e8;color:#8b1a1a}
+.fc-know{background:var(--teal-light);color:var(--teal)}
+.fc-done{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.8rem}
+.fc-score-big{font-size:3.2rem;font-weight:700;color:var(--text)}
+.fc-score-lbl{font-size:.95rem;color:var(--text-soft)}
+.fc-restart{background:var(--teal);color:white;border:none;border-radius:12px;padding:.75rem 1.6rem;font-size:.92rem;font-weight:600;cursor:pointer;margin-top:.4rem}
+.stop-btn{background:none;border:1px solid var(--border);border-radius:20px;padding:.32rem .85rem;font-size:.72rem;color:var(--text-faint);cursor:pointer;font-family:'SF Mono','Consolas','Courier New',monospace;align-self:flex-end}
+.stop-btn:hover{color:var(--text-soft)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-left">
+    <span style="font-size:1.2rem">🇩🇪↔🇨🇳</span>
+    <span class="h-title">Reiseübersetzer</span>
+  </div>
+  <div class="sound-toggle" id="soundToggle">
+    <span class="t-icon" id="tIcon">🔊</span>
+    <span class="t-lbl" id="tLbl">Ton an</span>
+  </div>
+</header>
+
+<!-- ÜBERSETZER -->
+<div class="page active" id="pageTranslate">
+  <div class="btn-row">
+    <button class="speak-btn btn-de" id="btnDe">
+      <div class="btn-lang">Deutsch</div>
+      <div class="btn-sub">sprechen</div>
+      <div class="mic"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg></div>
+    </button>
+    <button class="speak-btn btn-zh" id="btnZh">
+      <div class="btn-lang btn-lang-zh">中文</div>
+      <div class="btn-sub">说中文</div>
+      <div class="mic"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg></div>
+    </button>
+  </div>
+  <p class="hint" id="hintBar">Auf eine Taste drücken und sprechen</p>
+  <div class="no-support" id="noSupport"><strong>Bitte in Google Chrome öffnen</strong> – Spracherkennung nicht verfügbar.</div>
+  <div class="interim-card" id="interimCard"></div>
+  <div class="err-card" id="errCard"></div>
+  <div id="resultArea"></div>
+  <button class="ocr-toggle-btn" onclick="toggleOcr()">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+    Zeichen erkennen
+  </button>
+  <div class="ocr-area" id="ocrArea">
+    <div class="ocr-lbl">Chinesische Schriftzeichen erkennen</div>
+    <div class="ocr-tabs">
+      <button class="ocr-tab active" id="ocrTabPhoto" onclick="setOcrMode('photo')">📷 Foto / Upload</button>
+      <button class="ocr-tab" id="ocrTabLive" onclick="setOcrMode('live')">🎥 Live-Kamera</button>
+    </div>
+
+    <!-- FOTO MODE -->
+    <div id="ocrPhotoMode">
+      <div class="ocr-btn-row">
+        <!-- Kamera: capture="environment" öffnet direkt die Rückkamera -->
+        <label class="ocr-upload-btn half" for="ocrCameraInput">
+          <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          📷 Kamera
+        </label>
+        <input type="file" id="ocrCameraInput" accept="image/*" capture="environment" style="display:none" onchange="handleOcrFile(this)">
+
+        <!-- Galerie: kein capture → öffnet Foto-Galerie / Screenshot-Auswahl -->
+        <label class="ocr-upload-btn half" for="ocrGalleryInput">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          🖼 Galerie / Screenshot
+        </label>
+        <input type="file" id="ocrGalleryInput" accept="image/*" style="display:none" onchange="handleOcrFile(this)">
+      </div>
+      <img class="ocr-preview" id="ocrPreview" alt="Vorschau">
+      <div class="ocr-progress" id="ocrProgress" style="display:none">
+        <div class="spinner"></div>
+        <span id="ocrProgressText">Lade Erkennungsmodul…</span>
+      </div>
+      <div class="ocr-result-box" id="ocrResultArea">
+        <div class="ocr-lbl">Erkannter Text</div>
+        <div class="ocr-result-text" id="ocrText"></div>
+        <div class="ocr-btns">
+          <button class="ocr-use-btn" onclick="useOcrText('photo')">→ Übersetzen</button>
+          <button class="ocr-copy-btn" onclick="copyOcrText()">Kopieren</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE MODE -->
+    <div id="ocrLiveMode" style="display:none;flex-direction:column;gap:.8rem">
+      <div class="ocr-video-wrap">
+        <video class="ocr-video" id="ocrVideo" autoplay playsinline muted></video>
+        <div class="ocr-scan-overlay">
+          <div class="ocr-scan-frame"></div>
+          <div class="ocr-scan-frame-b"></div>
+          <div class="ocr-scan-line" id="ocrScanLine"></div>
+          <div class="ocr-live-badge">
+            <span class="ocr-live-dot" id="ocrLiveDot"></span>
+            <span id="ocrLiveBadgeText">LIVE OCR</span>
+          </div>
+          <div class="ocr-live-status" id="ocrLiveStatus">Text in den Rahmen halten</div>
+        </div>
+      </div>
+      <canvas id="ocrCanvas" style="display:none"></canvas>
+      <div class="ocr-live-result">
+        <div class="ocr-live-zh" id="ocrLiveZh"></div>
+        <div class="ocr-live-placeholder" id="ocrLivePlaceholder">Kamera auf chinesischen Text richten…</div>
+        <div class="ocr-live-actions" id="ocrLiveActions" style="display:none">
+          <button class="ocr-use-btn" onclick="useOcrText('live')">→ Übersetzen</button>
+          <button class="ocr-copy-btn" onclick="copyOcrLive()">Kopieren</button>
+        </div>
+      </div>
+      <button class="ocr-stop-btn" onclick="stopLiveOcr()">■ Live-Kamera stoppen</button>
+    </div>
+  </div>
+
+  <button class="py-toggle-btn" onclick="togglePyInput()">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="19" cy="17" r="3"/></svg>
+    Pinyin eingeben
+  </button>
+  <div class="py-input-area" id="pyInputArea">
+    <div class="py-ia-lbl">Pinyin eingeben</div>
+    <div class="py-ia-hint">
+      Mit Tonzahlen: <code>ni3hao3</code> → nǐhǎo &nbsp;·&nbsp; Ohne Zahlen: <code>nihao</code> → Wort wird erkannt
+    </div>
+    <div class="py-row">
+      <input class="py-field" id="pyField" placeholder="z.B. ni3hao3 oder nihao" />
+      <button class="py-go" onclick="convertPinyin()">→</button>
+    </div>
+    <div class="py-result" id="pyResult">
+      <div class="py-card" id="pyCard">
+        <!-- filled by JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- GRAMMATIK -->
+<div class="page" id="pageGrammar">
+  <input class="gram-search-input" id="gramSearch" placeholder="Suchen… z.B. Vergleich, 比, Frage" oninput="filterGrammar()">
+  <div class="gram-cats">
+    <div class="gram-cat active" onclick="setCat('',this)">Alle</div>
+    <div class="gram-cat" onclick="setCat('vergleich',this)">Vergleiche</div>
+    <div class="gram-cat" onclick="setCat('partikel',this)">Partikeln</div>
+    <div class="gram-cat" onclick="setCat('struktur',this)">Struktur</div>
+    <div class="gram-cat" onclick="setCat('satzbau',this)">Satzbau</div>
+  </div>
+  <div class="gram-list" id="gramList"></div>
+</div>
+
+<!-- VOKABELN -->
+<div class="page" id="pageVocab">
+  <div class="page-header">
+    <span class="page-title">Vokabelbuch <span id="vocabCount"></span></span>
+    <button class="sub-btn danger" onclick="clearAllVocab()">Alle löschen</button>
+  </div>
+
+  <!-- PRESET VOCAB LOADER -->
+  <div class="preset-box" id="presetBox">
+    <div class="preset-title">🗺 Reisevokabeln</div>
+    <div class="preset-desc">53 Einträge für Peking &amp; Hainan – Sehenswürdigkeiten, Essen, Sätze, Souvenirs</div>
+    <div class="preset-cats">
+      <span class="preset-cat">🏛️ Peking</span>
+      <span class="preset-cat">🧱 Große Mauer</span>
+      <span class="preset-cat">🍜 Essen Peking</span>
+      <span class="preset-cat">🏖️ Hainan</span>
+      <span class="preset-cat">🍽️ Essen Hainan</span>
+      <span class="preset-cat">🎤 Karaoke</span>
+      <span class="preset-cat">🛍️ Souvenirs</span>
+      <span class="preset-cat">💬 Sätze</span>
+    </div>
+    <button class="preset-load-btn" onclick="loadPresetVocab()">＋ Alle laden</button>
+  </div>
+  <div class="sync-box">
+    <div class="sync-title">↕ Sync – PC ↔ Handy (jedes Netz)</div>
+    <div class="sync-tabs">
+      <button class="sync-tab active" id="tabExport" onclick="showSyncTab('export')">📤 Exportieren</button>
+      <button class="sync-tab" id="tabImport" onclick="showSyncTab('import')">📥 Importieren</button>
+    </div>
+
+    <div class="sync-panel show" id="panelExport">
+      <div class="sync-hint">Klicken Sie auf <strong>Code generieren</strong> – kopieren Sie den Code und senden Sie ihn per WhatsApp/E-Mail an Ihr Handy.</div>
+      <div class="sync-row">
+        <button class="sync-btn" onclick="generateExport()">Code generieren</button>
+        <button class="sync-btn secondary" id="copyExportBtn" onclick="copyExport()" style="display:none">Kopieren</button>
+      </div>
+      <textarea class="sync-code" id="exportCode" readonly placeholder="Code erscheint hier…" style="display:none"></textarea>
+      <div class="sync-msg" id="exportMsg"></div>
+    </div>
+
+    <div class="sync-panel" id="panelImport">
+      <div class="sync-hint">Fügen Sie den Export-Code vom anderen Gerät hier ein und klicken Sie <strong>Importieren</strong>.</div>
+      <textarea class="sync-code" id="importCode" placeholder="Export-Code hier einfügen…"></textarea>
+      <div class="sync-row">
+        <button class="sync-btn" onclick="doImport()">Importieren</button>
+      </div>
+      <div class="sync-msg" id="importMsg"></div>
+    </div>
+  </div>
+
+  <div class="empty-state" id="vocabEmpty">
+    <div class="empty-icon">📖</div>
+    <div class="empty-txt">Noch keine Vokabeln gespeichert.<br>Im Übersetzer auf <strong>＋</strong> tippen.</div>
+  </div>
+  <div class="vocab-list" id="vocabList"></div>
+</div>
+
+<!-- ÜBEN -->
+<div class="page" id="pagePractice">
+  <div class="prac-setup" id="pracSetup">
+    <div>
+      <div class="prac-label">Richtung</div>
+      <div class="dir-toggle">
+        <div class="dir-opt sel" id="dirDeZh" onclick="selDir('de-zh')">🇩🇪 → 🇨🇳<br><small>Deutsch zeigen</small></div>
+        <div class="dir-opt" id="dirZhDe" onclick="selDir('zh-de')">🇨🇳 → 🇩🇪<br><small>Chinesisch zeigen</small></div>
+      </div>
+    </div>
+    <div class="empty-state" id="pracEmpty" style="padding:1.5rem 1rem">
+      <div class="empty-icon">🎓</div>
+      <div class="empty-txt">Erst Vokabeln im Übersetzer speichern.</div>
+    </div>
+    <button class="start-btn" id="startPracBtn" disabled onclick="startPractice()">Übung starten</button>
+  </div>
+  <div class="fc-wrap" id="fcWrap" style="display:none">
+    <button class="stop-btn" onclick="stopPractice()">✕ Beenden</button>
+    <div class="fc-progress">
+      <span id="fcCounter">0/0</span>
+      <div class="fc-bar"><div class="fc-fill" id="fcFill" style="width:0%"></div></div>
+      <span id="fcScore">✓ 0</span>
+    </div>
+    <div class="flashcard" id="flashcard">
+      <div class="fc-lbl" id="fcLbl">DEUTSCH</div>
+      <div id="fcPrompt"></div>
+      <div class="fc-interim" id="fcInterim"></div>
+      <div class="fc-input-row" id="fcInputRow">
+        <button class="fc-mic-btn" id="fcMicBtn" onclick="startPracSpeech()" title="Antwort sprechen">
+          <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+        </button>
+        <span class="fc-or">oder</span>
+        <button class="fc-reveal-btn" onclick="revealCard()">Aufdecken</button>
+      </div>
+      <div class="fc-answer" id="fcAnswer">
+        <div id="fcA1"></div>
+        <div id="fcA2" class="fc-a-py"></div>
+        <div id="fcA3"></div>
+      </div>
+    </div>
+    <div class="fc-result" id="fcResult">
+      <div class="fc-result-icon" id="fcResultIcon"></div>
+      <div class="fc-result-spoken" id="fcResultSpoken"></div>
+      <div class="fc-result-correct" id="fcResultCorrect"></div>
+    </div>
+    <div class="fc-btns" id="fcBtns" style="display:none">
+      <button class="fc-btn fc-again" onclick="nextCard(false)">✗ Nochmal</button>
+      <button class="fc-btn fc-know" onclick="nextCard(true)">✓ Gewusst</button>
+    </div>
+    <div class="fc-done" id="fcDone" style="display:none">
+      <div style="font-size:2.2rem">🎉</div>
+      <div class="fc-score-big" id="fcScoreBig"></div>
+      <div class="fc-score-lbl" id="fcScoreLbl"></div>
+      <button class="fc-restart" onclick="startPractice()">Nochmal üben</button>
+      <button class="stop-btn" onclick="stopPractice()">Beenden</button>
+    </div>
+  </div>
+</div>
+
+<!-- EU SPRACHEN -->
+<div class="page" id="pageEu">
+  <!-- Language selector -->
+  <div class="eu-lang-grid" id="euLangGrid">
+    <button class="eu-lang-btn active" id="euBtn-en" onclick="selectEuLang('en')">
+      <div class="eu-lang-flag">🇬🇧</div>
+      <div class="eu-lang-name">Englisch</div>
+      <div class="eu-lang-native">English</div>
+    </button>
+    <button class="eu-lang-btn" id="euBtn-pt" onclick="selectEuLang('pt')">
+      <div class="eu-lang-flag">🇵🇹</div>
+      <div class="eu-lang-name">Portugiesisch</div>
+      <div class="eu-lang-native">Português</div>
+    </button>
+    <button class="eu-lang-btn" id="euBtn-es" onclick="selectEuLang('es')">
+      <div class="eu-lang-flag">🇪🇸</div>
+      <div class="eu-lang-name">Spanisch</div>
+      <div class="eu-lang-native">Español</div>
+    </button>
+    <button class="eu-lang-btn" id="euBtn-it" onclick="selectEuLang('it')">
+      <div class="eu-lang-flag">🇮🇹</div>
+      <div class="eu-lang-name">Italienisch</div>
+      <div class="eu-lang-native">Italiano</div>
+    </button>
+    <button class="eu-lang-btn" id="euBtn-fr" onclick="selectEuLang('fr')">
+      <div class="eu-lang-flag">🇫🇷</div>
+      <div class="eu-lang-name">Französisch</div>
+      <div class="eu-lang-native">Français</div>
+    </button>
+    <button class="eu-lang-btn" id="euBtn-nl" onclick="selectEuLang('nl')">
+      <div class="eu-lang-flag">🇳🇱</div>
+      <div class="eu-lang-name">Niederländisch</div>
+      <div class="eu-lang-native">Nederlands</div>
+    </button>
+  </div>
+
+  <!-- Speak buttons -->
+  <div class="eu-speak-row">
+    <button class="eu-speak-btn eu-speak-btn-a" id="euBtnDe" onclick="euStartListen('de-DE')">
+      <div class="eu-btn-lang">Deutsch</div>
+      <div class="eu-btn-sub">sprechen</div>
+      <div class="eu-mic"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg></div>
+    </button>
+    <button class="eu-speak-btn eu-speak-btn-b" id="euBtnForeign" onclick="euStartListen('foreign')">
+      <div class="eu-btn-lang" id="euBtnForeignLang">Englisch</div>
+      <div class="eu-btn-sub" id="euBtnForeignSub">speak</div>
+      <div class="eu-mic"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg></div>
+    </button>
+  </div>
+
+  <p class="hint" id="euHint">Sprache wählen und Taste drücken</p>
+  <div class="eu-interim" id="euInterim"></div>
+  <div id="euResultArea"></div>
+</div>
+
+<nav class="bottom-nav" style="--nav-h:90px">
+  <button class="nav-btn active" id="navTranslate" onclick="showPage('translate')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12"/></svg>
+    中文
+  </button>
+  <button class="nav-btn" id="navEu" onclick="showPage('eu')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+    Sprachen
+  </button>
+  <button class="nav-btn" id="navGrammar" onclick="showPage('grammar')">
+    <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+    Grammatik
+  </button>
+  <button class="nav-btn" id="navVocab" onclick="showPage('vocab')">
+    <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    Vokabeln<span class="n-badge" id="navBadge" style="display:none">0</span>
+  </button>
+  <button class="nav-btn" id="navPractice" onclick="showPage('practice')">
+    <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Üben
+  </button>
+</nav>
+
+<script>
+// ═══ GRAMMAR ═══
+const GRAMMAR=[
+  {cat:'vergleich',char:'比',tag:'gt-vergleich',title:'比 – A ist … als B',rule:'<strong>比 (bǐ)</strong> drückt aus, dass A in einer Eigenschaft einen anderen Grad hat als B. Das Adjektiv steht am Ende – ohne 很.',pattern:'A + 比 + B + Adjektiv',examples:[{de:'Mein Stuhl ist sauberer als deiner.',zh:'我的椅子比你的椅子干净。',py:'Wǒ de yǐzi bǐ nǐ de yǐzi gānjìng.'},{de:'Er ist größer als ich.',zh:'他比我高。',py:'Tā bǐ wǒ gāo.'},{de:'Heute ist es heißer als gestern.',zh:'今天比昨天热。',py:'Jīntiān bǐ zuótiān rè.'}]},
+  {cat:'vergleich',char:'跟…一样',tag:'gt-vergleich',title:'跟/和…一样 – genauso … wie',rule:'<strong>跟/和…一样</strong> bedeutet "genauso wie" – die Eigenschaft ist bei beiden gleich.',pattern:'A + 跟/和 + B + 一样 + Adjektiv',examples:[{de:'Mein Stuhl ist genauso sauber wie deiner.',zh:'我的椅子跟你的椅子一样干净。',py:'Wǒ de yǐzi gēn nǐ de yǐzi yīyàng gānjìng.'},{de:'Sie ist genauso alt wie ich.',zh:'她和我一样大。',py:'Tā hé wǒ yīyàng dà.'}]},
+  {cat:'vergleich',char:'没有',tag:'gt-vergleich',title:'没有 – nicht so … wie',rule:'<strong>没有 (méiyǒu)</strong> im Vergleich: A hat die Eigenschaft nicht so stark wie B.',pattern:'A + 没有 + B + Adjektiv',examples:[{de:'Mein Stuhl ist nicht so sauber wie deiner.',zh:'我的椅子没有你的椅子干净。',py:'Wǒ de yǐzi méiyǒu nǐ de yǐzi gānjìng.'},{de:'Heute ist es nicht so kalt wie gestern.',zh:'今天没有昨天冷。',py:'Jīntiān méiyǒu zuótiān lěng.'}]},
+  {cat:'vergleich',char:'最',tag:'gt-vergleich',title:'最 – Superlativ',rule:'<strong>最 (zuì)</strong> direkt vor dem Adjektiv bildet den Superlativ.',pattern:'最 + Adjektiv',examples:[{de:'Das ist das günstigste Hotel.',zh:'这是最便宜的酒店。',py:'Zhè shì zuì piányí de jiǔdiàn.'},{de:'Er ist der Größte in der Klasse.',zh:'他是班里最高的。',py:'Tā shì bān lǐ zuì gāo de.'}]},
+  {cat:'vergleich',char:'更',tag:'gt-vergleich',title:'更 – noch …er',rule:'<strong>更 (gèng)</strong> vor dem Adjektiv: "noch mehr/…er".',pattern:'更 + Adjektiv',examples:[{de:'Dieses Zimmer ist noch teurer.',zh:'这个房间更贵。',py:'Zhège fángjiān gèng guì.'},{de:'Morgen wird es noch kälter.',zh:'明天会更冷。',py:'Míngtiān huì gèng lěng.'}]},
+  {cat:'partikel',char:'了',tag:'gt-partikel',title:'了 – Abschluss / Veränderung',rule:'<strong>了 (le)</strong>: (1) Abschluss einer Handlung oder (2) eingetretene Veränderung.',pattern:'Verb + 了  |  Adj + 了',examples:[{de:'Ich habe gegessen.',zh:'我吃了。',py:'Wǒ chī le.'},{de:'Er ist krank geworden.',zh:'他生病了。',py:'Tā shēngbìng le.'},{de:'Das Essen ist fertig.',zh:'饭好了。',py:'Fàn hǎo le.'}]},
+  {cat:'partikel',char:'吗/呢/吧',tag:'gt-partikel',title:'吗/呢/吧 – Fragepartikeln',rule:'<strong>吗</strong> = Ja/Nein · <strong>呢</strong> = Rückfrage · <strong>吧</strong> = Bestätigung erbitten',pattern:'Aussagesatz + 吗/呢/吧',examples:[{de:'Bist du müde?',zh:'你累吗？',py:'Nǐ lèi ma?'},{de:'Und du?',zh:'你呢？',py:'Nǐ ne?'},{de:'Das ist doch richtig, oder?',zh:'这是对的吧？',py:'Zhè shì duì de ba?'}]},
+  {cat:'partikel',char:'的/地/得',tag:'gt-partikel',title:'的/地/得 – Strukturpartikeln',rule:'<strong>的</strong> = Attribut vor Nomen · <strong>地</strong> = Adverb vor Verb · <strong>得</strong> = Grad nach Verb',pattern:'Adj + 的 + Nomen  |  Adj + 地 + Verb  |  Verb + 得 + Grad',examples:[{de:'mein Freund',zh:'我的朋友',py:'wǒ de péngyǒu'},{de:'schnell laufen',zh:'快地跑',py:'kuài de pǎo'},{de:'Er läuft sehr schnell.',zh:'他跑得很快。',py:'Tā pǎo de hěn kuài.'}]},
+  {cat:'struktur',char:'把',tag:'gt-struktur',title:'把 – Objekt vorziehen',rule:'<strong>把 (bǎ)</strong> zieht das Objekt vor das Verb – wenn Handlung das Objekt verändert/bewegt.',pattern:'Subjekt + 把 + Objekt + Verb + Ergebnis',examples:[{de:'Ich esse den Reis auf.',zh:'我把饭吃完了。',py:'Wǒ bǎ fàn chī wán le.'},{de:'Bitte stell die Tasche hier hin.',zh:'请把包放在这里。',py:'Qǐng bǎ bāo fàng zài zhèlǐ.'}]},
+  {cat:'struktur',char:'是…的',tag:'gt-struktur',title:'是…的 – Betonung vergangener Umstände',rule:'<strong>是…的</strong> betont bei vergangenen Ereignissen Wann, Wo, Wie oder Wer.',pattern:'(Betonung) + 是 + [Umstand] + Verb + 的',examples:[{de:'Ich bin mit dem Zug gekommen.',zh:'我是坐火车来的。',py:'Wǒ shì zuò huǒchē lái de.'},{de:'Wann bist du angekommen?',zh:'你是什么时候到的？',py:'Nǐ shì shénme shíhòu dào de?'}]},
+  {cat:'satzbau',char:'因为…所以',tag:'gt-satzbau',title:'因为…所以 – weil … deshalb',rule:'<strong>因为</strong> = weil · <strong>所以</strong> = deshalb',pattern:'因为 + Grund, 所以 + Folge',examples:[{de:'Weil es regnet, bleibe ich zu Hause.',zh:'因为下雨，所以我待在家里。',py:'Yīnwèi xià yǔ, suǒyǐ wǒ dāi zài jiā lǐ.'},{de:'Weil ich müde bin, gehe ich schlafen.',zh:'因为我累了，所以去睡觉。',py:'Yīnwèi wǒ lèi le, suǒyǐ qù shuìjiào.'}]},
+  {cat:'satzbau',char:'虽然…但是',tag:'gt-satzbau',title:'虽然…但是 – obwohl … trotzdem',rule:'<strong>虽然</strong> = obwohl · <strong>但是</strong> = aber/trotzdem',pattern:'虽然 + Einräumung, 但是 + Hauptaussage',examples:[{de:'Obwohl es teuer ist, kaufe ich es.',zh:'虽然很贵，但是我买了。',py:'Suīrán hěn guì, dànshì wǒ mǎi le.'},{de:'Obwohl ich müde bin, kann ich nicht schlafen.',zh:'虽然我累，但是睡不着。',py:'Suīrán wǒ lèi, dànshì shuì bu zháo.'}]},
+  {cat:'satzbau',char:'如果…就',tag:'gt-satzbau',title:'如果…就 – wenn … dann',rule:'<strong>如果</strong> = wenn/falls · <strong>就</strong> = dann',pattern:'如果 + Bedingung, (就) + Folge',examples:[{de:'Wenn du Zeit hast, gehen wir einkaufen.',zh:'如果你有时间，就可以去购物。',py:'Rúguǒ nǐ yǒu shíjiān, jiù kěyǐ qù gòuwù.'},{de:'Wenn es nicht regnet, gehen wir spazieren.',zh:'如果不下雨，我们就去散步。',py:'Rúguǒ bù xià yǔ, wǒmen jiù qù sànbù.'}]},
+  {cat:'satzbau',char:'越来越',tag:'gt-satzbau',title:'越来越 – immer …er',rule:'<strong>越来越 (yuè lái yuè)</strong> = immer mehr/…er',pattern:'越来越 + Adjektiv/Verb',examples:[{de:'Es wird immer heißer.',zh:'越来越热了。',py:'Yuè lái yuè rè le.'},{de:'Mein Chinesisch wird immer besser.',zh:'我的中文越来越好了。',py:'Wǒ de Zhōngwén yuè lái yuè hǎo le.'}]},
+];
+let activeCat='',gramSearch='';
+function renderGrammar(){
+  const q=gramSearch.toLowerCase();
+  const cards=GRAMMAR.filter(g=>{
+    if(activeCat&&g.cat!==activeCat)return false;
+    if(!q)return true;
+    return g.title.toLowerCase().includes(q)||g.char.includes(q)||g.examples.some(e=>e.de.toLowerCase().includes(q)||e.zh.includes(q));
+  });
+  document.getElementById('gramList').innerHTML=cards.map((g,i)=>`
+    <div class="gram-card" id="gc${i}" onclick="toggleGram(${i})">
+      <div class="gram-head">
+        <span class="gram-tag ${g.tag}">${{vergleich:'Vergleich',partikel:'Partikel',struktur:'Struktur',satzbau:'Satzbau'}[g.cat]}</span>
+        <span class="gram-title">${g.title}</span>
+        <span class="gram-char">${g.char}</span>
+        <svg class="gram-expand" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="gram-body">
+        <p class="gram-rule">${g.rule}</p>
+        <div class="gram-pattern">${g.pattern}</div>
+        <div class="gram-examples">${g.examples.map(ex=>`<div class="gram-ex"><div class="ge-label">Deutsch</div><div class="ge-de">${ex.de}</div><div class="ge-zh">${ex.zh}</div><div class="ge-py">${ex.py}</div></div>`).join('')}</div>
+      </div>
+    </div>`).join('');
+}
+function toggleGram(i){document.getElementById('gc'+i)?.classList.toggle('open')}
+function setCat(c,el){activeCat=c;document.querySelectorAll('.gram-cat').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderGrammar()}
+function filterGrammar(){gramSearch=document.getElementById('gramSearch').value;renderGrammar()}
+
+// ═══ OCR – FOTO + LIVE KAMERA ═══
+let ocrMode='photo', ocrStream=null, ocrInterval=null, ocrBusy=false, ocrLiveText='';
+
+function toggleOcr(){
+  const a=document.getElementById('ocrArea');
+  const wasOpen=a.classList.contains('show');
+  a.classList.toggle('show');
+  if(wasOpen)stopLiveOcr();
+}
+
+function setOcrMode(mode){
+  ocrMode=mode;
+  document.getElementById('ocrTabPhoto').classList.toggle('active',mode==='photo');
+  document.getElementById('ocrTabLive').classList.toggle('active',mode==='live');
+  document.getElementById('ocrPhotoMode').style.display=mode==='photo'?'flex':'none';
+  document.getElementById('ocrPhotoMode').style.flexDirection='column';
+  document.getElementById('ocrPhotoMode').style.gap='.8rem';
+  document.getElementById('ocrLiveMode').style.display=mode==='live'?'flex':'none';
+  if(mode==='live')startLiveOcr();
+  else stopLiveOcr();
+}
+
+// ── IMAGE PREPROCESSING ──
+function preprocessCanvas(canvas){
+  const ctx=canvas.getContext('2d');
+  const d=ctx.getImageData(0,0,canvas.width,canvas.height);
+  for(let i=0;i<d.data.length;i+=4){
+    const gray=0.299*d.data[i]+0.587*d.data[i+1]+0.114*d.data[i+2];
+    d.data[i]=d.data[i+1]=d.data[i+2]=gray;
+  }
+  ctx.putImageData(d,0,0);
+}
+
+function cleanOcrText(raw){
+  // Keep only CJK characters + basic punctuation
+  return raw.replace(/[^\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f\uff00-\uffef\u2e80-\u2eff\u31c0-\u31ef]/g,'').trim();
+}
+
+// ── PHOTO MODE ──
+async function handleOcrFile(input){
+  const file=input.files[0];if(!file)return;
+  const prev=document.getElementById('ocrPreview');
+  prev.src=URL.createObjectURL(file);prev.classList.add('show');
+  document.getElementById('ocrResultArea').classList.remove('show');
+  document.getElementById('ocrProgress').style.display='flex';
+  document.getElementById('ocrProgressText').textContent='Bereite Bild vor…';
+  try{
+    // Preprocess via canvas
+    const img=new Image();
+    img.src=prev.src;
+    await new Promise(r=>{img.onload=r});
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,1200/Math.max(img.width,img.height));
+    canvas.width=img.width*scale;canvas.height=img.height*scale;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    preprocessCanvas(canvas);
+    document.getElementById('ocrProgressText').textContent='Erkenne Zeichen…';
+    const result=await Tesseract.recognize(canvas,'chi_sim',{
+      logger:m=>{if(m.status==='recognizing text')document.getElementById('ocrProgressText').textContent='Erkenne… '+Math.round(m.progress*100)+'%'}
+    });
+    const raw=result.data.text;
+    const cleaned=cleanOcrText(raw);
+    // Also try to keep some non-CJK if CJK result is empty
+    const fallback=raw.replace(/[\n\r]+/g,' ').trim();
+    const text=cleaned||fallback;
+    document.getElementById('ocrProgress').style.display='none';
+    if(!text){document.getElementById('ocrProgressText').textContent='Kein Text erkannt. Bitte deutlicheres Foto.';document.getElementById('ocrProgress').style.display='flex';return}
+    document.getElementById('ocrText').textContent=text;
+    document.getElementById('ocrResultArea').classList.add('show');
+  }catch(e){
+    document.getElementById('ocrProgressText').textContent='Fehler: '+e.message;
+  }
+}
+
+function copyOcrText(){
+  const t=document.getElementById('ocrText').textContent;
+  navigator.clipboard?.writeText(t).catch(()=>{});
+}
+
+// ── LIVE MODE ──
+async function startLiveOcr(){
+  if(ocrStream)return;
+  try{
+    ocrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});
+    const video=document.getElementById('ocrVideo');
+    video.srcObject=ocrStream;
+    document.getElementById('ocrLiveStatus').textContent='Starte Erkennung…';
+    // Small delay for video to stabilize
+    setTimeout(()=>{
+      ocrInterval=setInterval(captureLiveFrame,2800);
+    },1500);
+  }catch(e){
+    document.getElementById('ocrLiveStatus').textContent='Kamerazugriff verweigert';
+    document.getElementById('ocrLiveDot').style.background='#e04040';
+  }
+}
+
+function stopLiveOcr(){
+  if(ocrInterval){clearInterval(ocrInterval);ocrInterval=null}
+  if(ocrStream){ocrStream.getTracks().forEach(t=>t.stop());ocrStream=null}
+  const video=document.getElementById('ocrVideo');
+  if(video)video.srcObject=null;
+  ocrBusy=false;
+}
+
+async function captureLiveFrame(){
+  if(ocrBusy)return;
+  const video=document.getElementById('ocrVideo');
+  if(!video||!video.videoWidth)return;
+  const vw=video.videoWidth,vh=video.videoHeight;
+  // Crop center area (where scan frame is)
+  const cropW=Math.floor(vw*0.75),cropH=Math.floor(vh*0.45);
+  const cropX=Math.floor((vw-cropW)/2),cropY=Math.floor((vh-cropH)/2);
+  const canvas=document.getElementById('ocrCanvas');
+  canvas.width=cropW;canvas.height=cropH;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(video,cropX,cropY,cropW,cropH,0,0,cropW,cropH);
+  preprocessCanvas(canvas);
+  ocrBusy=true;
+  document.getElementById('ocrLiveStatus').textContent='Analysiere…';
+  document.getElementById('ocrLiveDot').style.background='var(--teal)';
+  try{
+    const result=await Tesseract.recognize(canvas,'chi_sim');
+    const cleaned=cleanOcrText(result.data.text);
+    const conf=result.data.confidence;
+    if(cleaned&&cleaned.length>=1){
+      ocrLiveText=cleaned;
+      document.getElementById('ocrLiveZh').textContent=cleaned;
+      document.getElementById('ocrLivePlaceholder').style.display='none';
+      document.getElementById('ocrLiveActions').style.display='flex';
+      document.getElementById('ocrLiveStatus').textContent='Erkannt ('+(conf>60?'gut':'unsicher')+')';
+    } else {
+      document.getElementById('ocrLiveStatus').textContent='Text in den Rahmen halten…';
+    }
+  }catch(e){
+    document.getElementById('ocrLiveStatus').textContent='Fehler – bitte neu starten';
+  }
+  ocrBusy=false;
+  document.getElementById('ocrLiveDot').style.background='#e04040';
+}
+
+function copyOcrLive(){
+  navigator.clipboard?.writeText(ocrLiveText).catch(()=>{});
+}
+
+function useOcrText(source){
+  const text=source==='live'?ocrLiveText:document.getElementById('ocrText')?.textContent?.trim();
+  if(!text)return;
+  stopLiveOcr();
+  document.getElementById('ocrArea').classList.remove('show');
+  doTranslate(text,'zh-CN');
+  showPage('translate');
+}
+
+// ═══ PINYIN CONVERTER ═══
+const TM={a:['ā','á','ǎ','à','a'],e:['ē','é','ě','è','e'],i:['ī','í','ǐ','ì','i'],o:['ō','ó','ǒ','ò','o'],u:['ū','ú','ǔ','ù','u'],v:['ǖ','ǘ','ǚ','ǜ','ü'],ü:['ǖ','ǘ','ǚ','ǜ','ü']};
+function applyTone(syl,t){if(t===5||t===0)return syl.replace(/v/g,'ü');syl=syl.replace(/v/g,'ü');const i=t-1;if(/a/.test(syl))return syl.replace('a',TM.a[i]);if(/e/.test(syl))return syl.replace('e',TM.e[i]);if(/ou/.test(syl))return syl.replace('o',TM.o[i]);for(let j=syl.length-1;j>=0;j--){const c=syl[j];if('iouü'.includes(c))return syl.slice(0,j)+TM[c][i]+syl.slice(j+1)}return syl;}
+function toMarks(s){return s.replace(/([a-züvA-ZÜV]+)([1-5])/g,(_,sy,n)=>applyTone(sy.toLowerCase(),parseInt(n)))}
+const PYD={
+  'nihao':'你好','zaijian':'再见','xiexie':'谢谢','duibuqi':'对不起','meiguanxi':'没关系',
+  'qingwen':'请问','bukeqi':'不客气','qing':'请','dui':'对','budui':'不对',
+  'shi':'是','bushi':'不是','hao':'好','buhao':'不好','haode':'好的',
+  'keyi':'可以','bukeyi':'不可以','wo':'我','ni':'你','ta':'他',
+  'women':'我们','nimen':'你们','tamen':'他们','wode':'我的','nide':'你的',
+  'you':'有','meiyou':'没有','yao':'要','buyao':'不要',
+  'yi':'一','er':'二','san':'三','si':'四','wu':'五',
+  'liu':'六','qi':'七','ba':'八','jiu':'九','bai':'百','qian':'千','wan':'万',
+  'duoshaoqian':'多少钱','duoshao':'多少','pianyidian':'便宜一点',
+  'taiguile':'太贵了','gui':'贵','pianyi':'便宜','mai':'买',
+  'qian2':'钱','renminbi':'人民币','kuai':'块','yuan':'元',
+  'chifan':'吃饭','he':'喝','heshui':'喝水','shui':'水','cha':'茶',
+  'kafei':'咖啡','pijiu':'啤酒','mifan':'米饭','mian':'面',
+  'baozi':'包子','jiaozi':'饺子','haochi':'好吃','buhaochi':'不好吃',
+  'woe':'我饿了','wobao':'我饱了',
+  'nalima':'在哪里','nali':'哪里','nar':'哪儿','cesuo':'厕所',
+  'zuobian':'左边','youbian':'右边',
+  'feiji':'飞机','huoche':'火车','ditie':'地铁','gongjiao':'公交',
+  'chuzuche':'出租车','didi':'滴滴','piao':'票',
+  'jichang':'机场','huochezhan':'火车站','ditiezhan':'地铁站',
+  'jiudian':'酒店','fandian':'饭店','fangjian':'房间',
+  'yiyuan':'医院','yisheng':'医生','yao2':'药','fashao':'发烧','touteng':'头疼',
+  'jingcha':'警察','jiuzhu':'救助','jiuming':'救命',
+  'putonghua':'普通话','zhongwen':'中文','deyu':'德语','yingyu':'英语',
+  'wobudong':'我不懂','wotingbudong':'我听不懂',
+  'jintian':'今天','zuotian':'昨天','mingtian':'明天',
+  'zaoshang':'早上','shangwu':'上午','xiawu':'下午','wanshang':'晚上',
+  'xianxai':'现在','jidian':'几点',
+  'tianqi':'天气','xiayv':'下雨','xiaxue':'下雪','leng':'冷','re':'热',
+  'changcheng':'长城','gugong':'故宫','tiantan':'天坛','xihu':'西湖',
+  'woaini':'我爱你','pengyou':'朋友','laoshi':'老师','xuesheng':'学生',
+  'gongzuo':'工作','jia':'家','zhongguo':'中国','deguo':'德国',
+};
+function normPy(s){return s.toLowerCase().replace(/\s+/g,'').replace(/[^a-z0-9uv]/g,'')}
+
+let pyLastResult=null;
+
+function togglePyInput(){const a=document.getElementById('pyInputArea');a.classList.toggle('show');if(a.classList.contains('show'))document.getElementById('pyField').focus()}
+
+async function convertPinyin(){
+  const raw=document.getElementById('pyField').value.trim();if(!raw)return;
+  const hasTones=/[1-5]/.test(raw);
+  const marks=hasTones?toMarks(raw):raw;
+  pyLastResult=null;
+  document.getElementById('pyResult').classList.add('show');
+  document.getElementById('pyCard').innerHTML='<div class="py-card-half"><div class="py-loading"><div class="spinner"></div> Übersetze…</div></div>';
+
+  const key=normPy(raw);
+  let zh=PYD[key]||PYD[normPy(marks)]||'';
+  let de='';
+  try{
+    if(zh){
+      const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(zh)+'&langpair=zh|de');
+      const d=await r.json();
+      if(d.responseStatus===200)de=d.responseData?.translatedText||'';
+    } else {
+      const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(hasTones?marks:raw)+'&langpair=zh|de');
+      const d=await r.json();
+      if(d.responseStatus===200){const t=d.responseData?.translatedText||'';if(t&&t.toLowerCase()!==(hasTones?marks:raw).toLowerCase())de=t;}
+    }
+  }catch(e){}
+  pyLastResult={zh,marks,de};
+  renderPyCard(zh,marks,de,false);
+}
+
+function renderPyCard(zh,marks,de,saved){
+  const spkSvg='<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+  const addSvg='<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+  const chkSvg='<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+  const speakText_zh=esc(zh||marks);
+  document.getElementById('pyCard').innerHTML=`
+    <div class="py-card-half">
+      <div class="py-card-top">
+        <span class="py-card-badge bdg-py">Pīnyīn</span>
+        <div class="py-card-actions">
+          <button class="py-card-btn" onclick="speakText('${speakText_zh}','zh-CN')" title="Aussprache">${spkSvg}</button>
+          <button class="py-card-btn ${saved?'saved':''}" id="pySaveBtn" onclick="savePyVocab()" title="Zu Vokabeln hinzufügen">${saved?chkSvg:addSvg}</button>
+        </div>
+      </div>
+      <p class="py-marks-txt">${marks}</p>
+    </div>
+    <div class="py-card-half">
+      <div class="py-card-top"><span class="py-card-badge bdg-zh">简体中文</span></div>
+      ${zh?`<p class="py-zh-txt">${zh}</p>`:`<p style="color:var(--text-faint);font-size:.88rem;padding-top:.2rem">Zeichen nicht in Wörterbuch – Chinesisch direkt im Übersetzer eingeben.</p>`}
+    </div>
+    <div class="py-card-half">
+      <div class="py-card-top"><span class="py-card-badge bdg-de">Deutsch</span></div>
+      <p class="py-de-txt">${de||'—'}</p>
+    </div>`;
+  if(soundOn&&zh)speakText(zh,'zh-CN');
+}
+
+function savePyVocab(){
+  if(!pyLastResult)return;
+  const{zh,marks,de}=pyLastResult;
+  const orig=zh||marks;
+  if(!orig)return;
+  if(!vocab.some(v=>v.orig===orig)){
+    vocab.unshift({orig,trans:de,isDeToZh:false,pinyin:marks,id:Date.now()});
+    saveVocab();
+  }
+  renderPyCard(zh,marks,de,true);
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement===document.getElementById('pyField'))convertPinyin()});
+
+// ═══ SYNC: EXPORT / IMPORT ═══
+function showSyncTab(t){
+  document.getElementById('tabExport').classList.toggle('active',t==='export');
+  document.getElementById('tabImport').classList.toggle('active',t==='import');
+  document.getElementById('panelExport').classList.toggle('show',t==='export');
+  document.getElementById('panelImport').classList.toggle('show',t==='import');
+}
+
+function generateExport(){
+  if(!vocab.length){showSyncMsg('export','Keine Vokabeln zum Exportieren.','err');return}
+  const json=JSON.stringify(vocab);
+  const code=btoa(unescape(encodeURIComponent(json)));
+  const ta=document.getElementById('exportCode');
+  const copyBtn=document.getElementById('copyExportBtn');
+  ta.value=code;
+  ta.style.display='block';
+  copyBtn.style.display='inline-block';
+  showSyncMsg('export',vocab.length+' Vokabeln exportiert. Code kopieren und per WhatsApp/E-Mail ans Handy senden.','ok');
+}
+
+function copyExport(){
+  const code=document.getElementById('exportCode').value;
+  navigator.clipboard?.writeText(code).then(()=>showSyncMsg('export','Code in Zwischenablage kopiert!','ok')).catch(()=>{document.getElementById('exportCode').select();document.execCommand('copy');showSyncMsg('export','Kopiert!','ok')});
+}
+
+function doImport(){
+  const code=document.getElementById('importCode').value.trim();
+  if(!code){showSyncMsg('import','Bitte Export-Code einfügen.','err');return}
+  try{
+    const json=decodeURIComponent(escape(atob(code)));
+    const data=JSON.parse(json);
+    if(!Array.isArray(data))throw new Error('Ungültiges Format');
+    const newCount=data.filter(n=>!vocab.some(v=>v.id===n.id)).length;
+    // Merge: add new entries, keep existing
+    const merged=[...vocab];
+    data.forEach(n=>{if(!merged.some(v=>v.id===n.id))merged.push(n)});
+    vocab=merged;
+    saveVocab();
+    renderVocab();
+    showSyncMsg('import',data.length+' Vokabeln importiert ('+newCount+' neu hinzugefügt).','ok');
+    document.getElementById('importCode').value='';
+  }catch(e){showSyncMsg('import','Fehler: Ungültiger Code. Bitte vollständig kopieren.','err')}
+}
+
+function showSyncMsg(panel,msg,type){
+  const id=panel==='export'?'exportMsg':'importMsg';
+  const el=document.getElementById(id);
+  el.textContent=msg;el.className='sync-msg '+type;
+  setTimeout(()=>el.className='sync-msg',5000);
+}
+
+// ═══ CORE STATE ═══
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,running=false,soundOn=true,lastResult=null;
+let pracDir='de-zh',pracDeck=[],pracIdx=0,pracScore=0,pracRevealed=false;
+let vocab=JSON.parse(localStorage.getItem('vocab_zh_de')||'[]');
+if(!SR)document.getElementById('noSupport').classList.add('show');
+
+function showPage(p){
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+  const m={translate:'Translate',eu:'Eu',grammar:'Grammar',vocab:'Vocab',practice:'Practice'};
+  document.getElementById('page'+m[p]).classList.add('active');
+  document.getElementById('nav'+m[p]).classList.add('active');
+  if(p==='vocab')renderVocab();
+  if(p==='practice')renderPracSetup();
+  if(p==='grammar')renderGrammar();
+}
+
+// ═══ EU TRANSLATOR ═══
+const EU_LANGS={
+  en:{name:'Englisch',      native:'English',    sr:'en-US',mm:'en',flag:'🇬🇧'},
+  pt:{name:'Portugiesisch', native:'Português',  sr:'pt-PT',mm:'pt',flag:'🇵🇹'},
+  es:{name:'Spanisch',      native:'Español',    sr:'es-ES',mm:'es',flag:'🇪🇸'},
+  it:{name:'Italienisch',   native:'Italiano',   sr:'it-IT',mm:'it',flag:'🇮🇹'},
+  fr:{name:'Französisch',   native:'Français',   sr:'fr-FR',mm:'fr',flag:'🇫🇷'},
+  nl:{name:'Niederländisch',native:'Nederlands', sr:'nl-NL',mm:'nl',flag:'🇳🇱'},
+};
+let euLang='en', euRec=null, euRunning=false;
+
+function selectEuLang(code){
+  euLang=code;
+  document.querySelectorAll('.eu-lang-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('euBtn-'+code)?.classList.add('active');
+  const L=EU_LANGS[code];
+  document.getElementById('euBtnForeignLang').textContent=L.name;
+  document.getElementById('euBtnForeignSub').textContent=L.native;
+  document.getElementById('euResultArea').innerHTML='';
+  document.getElementById('euInterim').classList.remove('show');
+  document.getElementById('euHint').textContent='Sprache gewählt: '+L.name+' ↔ Deutsch';
+}
+
+function euStartListen(side){
+  if(!SR){alert('Spracherkennung nur in Chrome verfügbar.');return}
+  if(euRunning){euRec&&euRec.stop();return}
+  const lang=side==='de-DE'?'de-DE':EU_LANGS[euLang].sr;
+  euRec=new SR();
+  euRec.lang=lang;euRec.continuous=false;euRec.interimResults=true;euRec.maxAlternatives=1;
+  euRec.onstart=()=>{
+    euRunning=true;
+    if(side==='de-DE')document.getElementById('euBtnDe').classList.add('recording');
+    else document.getElementById('euBtnForeign').classList.add('recording');
+    document.getElementById('euInterim').classList.add('show');
+    document.getElementById('euInterim').textContent='…';
+    document.getElementById('euHint').textContent=lang==='de-DE'?'Sprechen Sie jetzt Deutsch…':'Sprechen Sie jetzt…';
+  };
+  euRec.onresult=(e)=>{
+    let it='',fn='';
+    for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?fn+=t:it+=t}
+    document.getElementById('euInterim').textContent=it||fn||'…';
+    if(fn)euTranslate(fn.trim(),side);
+  };
+  euRec.onerror=(e)=>{euStopAll();if(e.error==='not-allowed')document.getElementById('euHint').textContent='Mikrofonzugriff verweigert';else document.getElementById('euHint').textContent='Fehler: '+e.error};
+  euRec.onend=()=>euStopAll();
+  euRec.start();
+}
+
+function euStopAll(){
+  euRunning=false;
+  document.getElementById('euBtnDe').classList.remove('recording');
+  document.getElementById('euBtnForeign').classList.remove('recording');
+  document.getElementById('euInterim').classList.remove('show');
+  document.getElementById('euHint').textContent='Sprache wählen und Taste drücken';
+}
+
+async function euTranslate(text,side){
+  euStopAll();
+  const L=EU_LANGS[euLang];
+  const isDeToForeign=side==='de-DE';
+  const langpair=isDeToForeign?`de|${L.mm}`:`${L.mm}|de`;
+  const fromLang=isDeToForeign?'de-DE':L.sr;
+  const toLang=isDeToForeign?L.sr:'de-DE';
+
+  document.getElementById('euResultArea').innerHTML='<div class="loading-card"><div class="spinner"></div> Übersetze…</div>';
+
+  try{
+    const res=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+langpair);
+    const data=await res.json();
+    const trans=data.responseData?.translatedText||'';
+    if(!trans||data.responseStatus!==200)throw new Error('Übersetzung fehlgeschlagen');
+
+    const fromBadgeStyle=isDeToForeign?'bdg-de':'';
+    const toBadgeStyle=isDeToForeign?'':'bdg-de';
+    const fromLabel=isDeToForeign?'Deutsch':L.name;
+    const toLabel=isDeToForeign?L.name:'Deutsch';
+
+    document.getElementById('euResultArea').innerHTML=`<div class="eu-result-card">
+      <div class="eu-r-half">
+        <div class="eu-r-top">
+          <span class="badge ${fromBadgeStyle}" style="${!isDeToForeign?'background:var(--teal-light);color:var(--teal)':''}">${fromLabel}</span>
+          <button class="icon-btn" onclick="speakText('${esc(text)}','${fromLang}')">${spkSvg}</button>
+        </div>
+        <p class="eu-orig">${text}</p>
+      </div>
+      <div class="eu-r-half">
+        <div class="eu-r-top">
+          <span class="badge ${toBadgeStyle}" style="${isDeToForeign?'background:var(--teal-light);color:var(--teal)':''}">${toLabel}</span>
+          <button class="icon-btn" onclick="speakText('${esc(trans)}','${toLang}')">${spkSvg}</button>
+        </div>
+        <p class="eu-trans">${trans}</p>
+      </div>
+    </div>`;
+
+    if(soundOn)speakText(trans,toLang);
+  }catch(ex){
+    document.getElementById('euResultArea').innerHTML='';
+    document.getElementById('euHint').textContent='Fehler: '+ex.message;
+  }
+}
+
+const spkSvg='<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+
+document.getElementById('soundToggle').addEventListener('click',()=>{
+  soundOn=!soundOn;
+  document.getElementById('soundToggle').classList.toggle('off',!soundOn);
+  document.getElementById('tIcon').textContent=soundOn?'🔊':'🔇';
+  document.getElementById('tLbl').textContent=soundOn?'Ton an':'Ton aus';
+  if(!soundOn&&window.speechSynthesis)window.speechSynthesis.cancel();
+  document.querySelectorAll('.spk-btn').forEach(b=>b.classList.toggle('hidden',!soundOn));
+});
+
+function showErr(m,t=6000){const e=document.getElementById('errCard');e.textContent=m;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),t)}
+function setHint(t){document.getElementById('hintBar').textContent=t}
+function getPinyin(txt){try{if(window.pinyinPro?.pinyin)return window.pinyinPro.pinyin(txt,{toneType:'symbol',separator:' '})}catch(e){}return''}
+function esc(s){return(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+const addSvg='<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+const chkSvg='<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+const delSvg='<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+function initRec(lang){
+  if(!SR)return null;
+  const r=new SR();r.lang=lang;r.continuous=false;r.interimResults=true;r.maxAlternatives=1;
+  r.onstart=()=>{running=true;document.getElementById('interimCard').classList.add('show');document.getElementById('interimCard').textContent='…';setHint(lang==='de-DE'?'Sprechen Sie jetzt…':'请说话…')};
+  r.onresult=(e)=>{let it='',fn='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?fn+=t:it+=t}document.getElementById('interimCard').textContent=it||fn||'…';if(fn)doTranslate(fn.trim(),lang)};
+  r.onerror=(e)=>{stopAll();if(e.error==='not-allowed')showErr('Mikrofonzugriff verweigert. Adressleiste → Kamera-Symbol → Zulassen.');else if(e.error==='no-speech')setHint('Nichts erkannt – nochmals versuchen');else showErr('Fehler: '+e.error)};
+  r.onend=()=>stopAll();return r;
+}
+function stopAll(){running=false;document.getElementById('btnDe').classList.remove('recording');document.getElementById('btnZh').classList.remove('recording');document.getElementById('interimCard').classList.remove('show');setHint('Auf eine Taste drücken und sprechen')}
+function startListen(lang){if(running){rec&&rec.stop();return}rec=initRec(lang);if(!rec)return;lang==='de-DE'?document.getElementById('btnDe').classList.add('recording'):document.getElementById('btnZh').classList.add('recording');rec.start()}
+document.getElementById('btnDe').addEventListener('click',()=>startListen('de-DE'));
+document.getElementById('btnZh').addEventListener('click',()=>startListen('zh-CN'));
+
+async function doTranslate(text,fromLang){
+  document.getElementById('interimCard').classList.remove('show');
+  const isDeToZh=fromLang==='de-DE';
+  document.getElementById('resultArea').innerHTML='<div class="loading-card"><div class="spinner"></div> Übersetze…</div>';
+  try{
+    const res=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+(isDeToZh?'de|zh':'zh|de'));
+    const data=await res.json();
+    const trans=data.responseData?.translatedText||'';
+    if(!trans||data.responseStatus!==200)throw new Error('Übersetzung fehlgeschlagen');
+    const zhText=isDeToZh?trans:text;
+    let pinyin='';
+    try{if(window.pinyinPro?.pinyin)pinyin=window.pinyinPro.pinyin(zhText,{toneType:'symbol',separator:' '})}catch(e){}
+    lastResult={orig:text,trans,isDeToZh,pinyin};
+    showResult(lastResult);
+    if(soundOn)speakText(trans,isDeToZh?'zh-CN':'de-DE');
+  }catch(ex){document.getElementById('resultArea').innerHTML='';showErr('Fehler: '+ex.message)}
+}
+
+function showResult(r){
+  const{orig,trans,isDeToZh,pinyin}=r;
+  const spkH=soundOn?'':'hidden';
+  const saved=vocab.some(v=>v.orig===orig&&v.trans===trans);
+  document.getElementById('resultArea').innerHTML=`<div class="result-card">
+    <div class="r-half">
+      <div class="r-top">
+        <span class="badge ${isDeToZh?'bdg-de':'bdg-zh'}">${isDeToZh?'Deutsch':'中文'}</span>
+        <div class="r-actions"><button class="icon-btn spk-btn ${spkH}" onclick="speakText('${esc(orig)}','${isDeToZh?'de-DE':'zh-CN'}')">${spkSvg}</button></div>
+      </div>
+      <p class="r-orig">${orig}</p>
+    </div>
+    <div class="r-half">
+      <div class="r-top">
+        <span class="badge ${isDeToZh?'bdg-zh':'bdg-de'}">${isDeToZh?'中文':'Deutsch'}</span>
+        <div class="r-actions">
+          <button class="icon-btn spk-btn ${spkH}" onclick="speakText('${esc(trans)}','${isDeToZh?'zh-CN':'de-DE'}')">${spkSvg}</button>
+          <button class="icon-btn save-btn ${saved?'saved':''}" onclick="toggleSave()">${saved?chkSvg:addSvg}</button>
+        </div>
+      </div>
+      <p class="r-trans ${isDeToZh?'r-trans-zh':''}">${trans}</p>
+      ${pinyin?`<p class="r-pinyin">${pinyin}</p>`:''}
+    </div>
+  </div>`;
+}
+
+function toggleSave(){
+  if(!lastResult)return;
+  const{orig,trans,isDeToZh,pinyin}=lastResult;
+  const idx=vocab.findIndex(v=>v.orig===orig&&v.trans===trans);
+  if(idx>=0)vocab.splice(idx,1);else vocab.unshift({orig,trans,isDeToZh,pinyin,id:Date.now()});
+  saveVocab();showResult(lastResult);
+}
+function saveVocab(){localStorage.setItem('vocab_zh_de',JSON.stringify(vocab));updateBadge()}
+function updateBadge(){const n=vocab.length;const b=document.getElementById('navBadge');b.textContent=n;b.style.display=n?'inline':'none'}
+
+function renderVocab(){
+  const n=vocab.length;
+  document.getElementById('vocabCount').innerHTML=n?`<span class="n-badge">${n}</span>`:'';
+  document.getElementById('vocabEmpty').style.display=n?'none':'block';
+
+  // Update preset button
+  const btn=document.querySelector('.preset-load-btn');
+  if(btn){
+    const loaded=PRESET_VOCAB.every(p=>vocab.some(v=>v.orig===p.orig));
+    if(loaded){btn.textContent='✓ Bereits geladen';btn.disabled=true}
+    else{btn.textContent='＋ Alle laden';btn.disabled=false}
+  }
+
+  let html='', lastCat='';
+  vocab.forEach((v,i)=>{
+    const zh=v.isDeToZh?v.trans:v.orig;
+    const de=v.isDeToZh?v.orig:v.trans;
+    const py=v.pinyin||(v.isDeToZh?getPinyin(v.trans):getPinyin(v.orig))||'';
+    // Category header
+    if(v.cat&&v.cat!==lastCat){
+      html+=`<div class="vocab-cat-header"><span class="vocab-cat-label">${v.cat}</span><div class="vocab-cat-line"></div></div>`;
+      lastCat=v.cat;
+    } else if(!v.cat&&lastCat){
+      html+=`<div class="vocab-cat-header"><span class="vocab-cat-label">Eigene Einträge</span><div class="vocab-cat-line"></div></div>`;
+      lastCat='';
+    }
+    html+=`<div class="vocab-item" id="vi${i}">
+      <div class="vi-top">
+        <div class="vi-main">
+          <span class="vi-dir ${v.isDeToZh?'vi-dir-de':'vi-dir-zh'}">${v.isDeToZh?'DE→ZH':'ZH→DE'}</span>
+          <div class="vi-zh">${zh}</div>
+          <div class="vi-pinyin" id="vipy${i}">${py||'<span style="color:var(--text-faint);font-size:.82rem">— kein Pinyin —</span>'}</div>
+          <div class="vi-de">${de}</div>
+        </div>
+        <div class="vi-btns">
+          <button class="vi-btn spk" onclick="speakText('${esc(zh)}','zh-CN')" title="Aussprache">
+            <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </button>
+          <button class="vi-btn" onclick="togglePyEdit(${i})" title="Pinyin bearbeiten">
+            <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="vi-btn del" onclick="delVocab(${i})" title="Löschen">
+            <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="vi-py-edit" id="vipe${i}">
+        <div style="display:flex;flex-direction:column;gap:.35rem;flex:1">
+          <div class="vi-py-hint">Pinyin mit Tonzahlen (ni3hao3) oder Tonzeichen (nǐhǎo):</div>
+          <div style="display:flex;gap:.4rem">
+            <input class="vi-py-input" id="vpinput${i}" value="${py}" placeholder="z.B. nǐ hǎo"
+              onkeydown="if(event.key==='Enter')savePyEdit(${i})" />
+            <button class="vi-py-save" onclick="savePyEdit(${i})">✓</button>
+            <button class="vi-py-cancel" onclick="togglePyEdit(${i})">✕</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('vocabList').innerHTML=html;
+}
+
+function togglePyEdit(i){
+  const row=document.getElementById('vipe'+i);
+  const isOpen=row.classList.contains('show');
+  // Close all others
+  document.querySelectorAll('.vi-py-edit').forEach(r=>r.classList.remove('show'));
+  if(!isOpen){row.classList.add('show');document.getElementById('vpinput'+i)?.focus()}
+}
+
+function savePyEdit(i){
+  const raw=document.getElementById('vpinput'+i)?.value.trim()||'';
+  // Convert number tones to marks if needed
+  const hasTones=/[1-5]/.test(raw);
+  const marks=hasTones?toMarks(raw):raw;
+  vocab[i].pinyin=marks;
+  saveVocab();
+  document.getElementById('vipy'+i).textContent=marks||'— kein Pinyin —';
+  document.getElementById('vipe'+i).classList.remove('show');
+}
+function delVocab(i){vocab.splice(i,1);saveVocab();renderVocab()}
+function clearAllVocab(){if(vocab.length&&confirm('Alle Vokabeln löschen?')){vocab=[];saveVocab();renderVocab()}}
+
+// ═══ PRESET VOCABULARY – PEKING & HAINAN ═══
+const PRESET_VOCAB=[
+  // 🏛️ Peking – Sehenswürdigkeiten
+  {orig:'故宫',       trans:'Verbotene Stadt',    pinyin:'Gùgōng',               cat:'🏛️ Peking'},
+  {orig:'天坛',       trans:'Tempel des Himmels', pinyin:'Tiāntán',              cat:'🏛️ Peking'},
+  {orig:'颐和园',     trans:'Sommerpalast',        pinyin:'Yíhéyuán',             cat:'🏛️ Peking'},
+  {orig:'圆明园',     trans:'Alter Sommerpalast',  pinyin:'Yuánmíngyuán',         cat:'🏛️ Peking'},
+  {orig:'南锣鼓巷',   trans:'Nanluoguxiang',        pinyin:'Nánluógǔxiàng',        cat:'🏛️ Peking'},
+  {orig:'雍和宫',     trans:'Lamatempel',           pinyin:'Yōnghégōng',           cat:'🏛️ Peking'},
+  {orig:'鼓楼/钟楼',  trans:'Drum & Bell Tower',   pinyin:'Gǔlóu / Zhōnglóu',    cat:'🏛️ Peking'},
+  {orig:'后海',       trans:'Houhai-See',           pinyin:'Hòuhǎi',               cat:'🏛️ Peking'},
+  {orig:'798艺术区',  trans:'798 Art District',    pinyin:'Qījiǔbā Yìshùqū',     cat:'🏛️ Peking'},
+  {orig:'奥林匹克公园',trans:'Olympiapark',         pinyin:'Àolínpǐkè Gōngyuán',  cat:'🏛️ Peking'},
+  // 🧱 Große Mauer
+  {orig:'长城',  trans:'Große Mauer', pinyin:'Chángchéng', cat:'🧱 Große Mauer'},
+  {orig:'慕田峪', trans:'Mutianyu',    pinyin:'Mùtiányù',   cat:'🧱 Große Mauer'},
+  {orig:'金山岭', trans:'Jinshanling', pinyin:'Jīnshānlǐng',cat:'🧱 Große Mauer'},
+  {orig:'古北口', trans:'Gubeikou',    pinyin:'Gǔběikǒu',   cat:'🧱 Große Mauer'},
+  // 🍜 Essen in Peking
+  {orig:'北京烤鸭', trans:'Peking Ente',           pinyin:'Běijīng Kǎoyā',  cat:'🍜 Essen Peking'},
+  {orig:'煎饼',    trans:'Jianbing (Straßen-Crêpe)',pinyin:'Jiānbǐng',       cat:'🍜 Essen Peking'},
+  {orig:'火锅',    trans:'Hotpot',                  pinyin:'Huǒguō',         cat:'🍜 Essen Peking'},
+  {orig:'炸酱面',  trans:'Zhajiangmian',             pinyin:'Zhájiàngmiàn',   cat:'🍜 Essen Peking'},
+  {orig:'糖葫芦',  trans:'Tanghulu (kandierte Früchte)',pinyin:'Tánghúlu',   cat:'🍜 Essen Peking'},
+  {orig:'涮羊肉',  trans:'Lammfleisch-Hotpot',       pinyin:'Shuàn Yángròu', cat:'🍜 Essen Peking'},
+  // 🏖️ Hainan – Sehenswürdigkeiten
+  {orig:'三亚',    trans:'Sanya',              pinyin:'Sānyà',              cat:'🏖️ Hainan'},
+  {orig:'亚龙湾',  trans:'Yalong Bay',          pinyin:'Yàlóng Wān',         cat:'🏖️ Hainan'},
+  {orig:'蜈支洲岛',trans:'Wuzhizhou Insel',     pinyin:'Wúzhīzhōu Dǎo',      cat:'🏖️ Hainan'},
+  {orig:'大东海',  trans:'Dadonghai',           pinyin:'Dàdōnghǎi',          cat:'🏖️ Hainan'},
+  {orig:'三亚湾',  trans:'Sanya Bay',           pinyin:'Sānyà Wān',          cat:'🏖️ Hainan'},
+  {orig:'南山寺',  trans:'Nanshan Tempel',      pinyin:'Nánshān Sì',          cat:'🏖️ Hainan'},
+  {orig:'天涯海角',trans:'Tianya Haijiao',      pinyin:'Tiānyá Hǎijiǎo',     cat:'🏖️ Hainan'},
+  {orig:'免税城',  trans:'Duty-Free Center',    pinyin:'Miǎnshuì Chéng',      cat:'🏖️ Hainan'},
+  // 🍽️ Essen in Hainan
+  {orig:'文昌鸡',  trans:'Wenchang-Huhn',         pinyin:'Wénchāng Jī',     cat:'🍽️ Essen Hainan'},
+  {orig:'新鲜椰子',trans:'Frische Kokosnuss',      pinyin:'Xīnxiān Yēzi',    cat:'🍽️ Essen Hainan'},
+  {orig:'清补凉',  trans:'Hainan-Reissuppe',        pinyin:'Qīngbǔliáng',     cat:'🍽️ Essen Hainan'},
+  {orig:'烧烤海鲜',trans:'Gegrillte Meeresfrüchte', pinyin:'Shāokǎo Hǎixiān', cat:'🍽️ Essen Hainan'},
+  {orig:'海南咖啡',trans:'Hainan-Kaffee',           pinyin:'Hǎinán Kāfēi',    cat:'🍽️ Essen Hainan'},
+  // 🎤 Karaoke & Nachtleben
+  {orig:'卡拉OK',        trans:'Karaoke (KTV)',              pinyin:'Kǎlā OK',                     cat:'🎤 Karaoke'},
+  {orig:'包厢',          trans:'Private Kabine',              pinyin:'Bāoxiāng',                    cat:'🎤 Karaoke'},
+  {orig:'我想订一个包厢', trans:'Ich möchte eine Kabine buchen',pinyin:'Wǒ xiǎng dìng yīgè bāoxiāng',cat:'🎤 Karaoke'},
+  // 🛍️ Souvenirs
+  {orig:'茶',      trans:'Tee',              pinyin:'Chá',           cat:'🛍️ Souvenirs'},
+  {orig:'茉莉花茶', trans:'Jasmintee',        pinyin:'Mòlìhuā Chá',   cat:'🛍️ Souvenirs'},
+  {orig:'普洱茶',  trans:'Pu-Erh Tee',       pinyin:"Pǔ'ěr Chá",     cat:'🛍️ Souvenirs'},
+  {orig:'景泰蓝',  trans:'Cloisonné',         pinyin:'Jǐngtàilán',    cat:'🛍️ Souvenirs'},
+  {orig:'印章',    trans:'Namensstempel',     pinyin:'Yìnzhāng',      cat:'🛍️ Souvenirs'},
+  {orig:'椰子产品',trans:'Kokosnussprodukte', pinyin:'Yēzi Chǎnpǐn',  cat:'🛍️ Souvenirs'},
+  {orig:'珍珠',    trans:'Perlen',            pinyin:'Zhēnzhū',       cat:'🛍️ Souvenirs'},
+  {orig:'白酒',    trans:'Baijiu (Schnaps)',  pinyin:'Báijiǔ',        cat:'🛍️ Souvenirs'},
+  // 💬 Nützliche Sätze
+  {orig:'...在哪里？',    trans:'Wo ist...?',                    pinyin:'...zài nǎlǐ?',            cat:'💬 Sätze'},
+  {orig:'多少钱？',        trans:'Wie viel kostet das?',           pinyin:'Duōshǎo qián?',           cat:'💬 Sätze'},
+  {orig:'我要这个',        trans:'Ich möchte das hier',            pinyin:'Wǒ yào zhège',            cat:'💬 Sätze'},
+  {orig:'不要辣',          trans:'Kein Scharf bitte',              pinyin:'Bùyào là',                cat:'💬 Sätze'},
+  {orig:'好吃！',          trans:'Lecker!',                        pinyin:'Hǎochī!',                 cat:'💬 Sätze'},
+  {orig:'谢谢',            trans:'Danke',                          pinyin:'Xièxiè',                  cat:'💬 Sätze'},
+  {orig:'对不起',          trans:'Entschuldigung',                 pinyin:'Duìbuqǐ',                 cat:'💬 Sätze'},
+  {orig:'我不懂',          trans:'Ich verstehe nicht',             pinyin:'Wǒ bù dǒng',              cat:'💬 Sätze'},
+  {orig:'请写下来好吗？',   trans:'Können Sie das aufschreiben?',   pinyin:'Qǐng xiě xiàlái hǎo ma?', cat:'💬 Sätze'},
+];
+
+function loadPresetVocab(){
+  const btn=document.querySelector('.preset-load-btn');
+  const existing=new Set(vocab.map(v=>v.orig));
+  let added=0;
+  const newEntries=PRESET_VOCAB.filter(p=>!existing.has(p.orig)).map(p=>({
+    orig:p.orig, trans:p.trans, isDeToZh:false, pinyin:p.pinyin, cat:p.cat, id:Date.now()+Math.random()
+  }));
+  if(!newEntries.length){
+    if(btn)btn.textContent='✓ Alle bereits geladen';
+    return;
+  }
+  vocab=[...vocab,...newEntries];
+  added=newEntries.length;
+  saveVocab();
+  renderVocab();
+  if(btn){btn.textContent='✓ '+added+' Einträge hinzugefügt';btn.disabled=true}
+}
+
+function selDir(d){pracDir=d;document.getElementById('dirDeZh').classList.toggle('sel',d==='de-zh');document.getElementById('dirZhDe').classList.toggle('sel',d==='zh-de')}
+function renderPracSetup(){document.getElementById('pracEmpty').style.display=vocab.length?'none':'block';document.getElementById('startPracBtn').disabled=!vocab.length}
+
+let pracRec=null, pracListening=false;
+
+function startPractice(){
+  if(pracRec){try{pracRec.stop()}catch(e){}}
+  pracDeck=[...vocab].sort(()=>Math.random()-.5);pracIdx=0;pracScore=0;pracRevealed=false;
+  document.getElementById('pracSetup').style.display='none';
+  document.getElementById('fcWrap').style.display='flex';
+  document.getElementById('fcDone').style.display='none';
+  document.getElementById('fcBtns').style.display='none';
+  showCard();
+}
+
+function stopPractice(){
+  if(pracRec){try{pracRec.stop()}catch(e){}}
+  pracListening=false;
+  document.getElementById('fcWrap').style.display='none';
+  document.getElementById('pracSetup').style.display='flex';
+  renderPracSetup();
+}
+
+function showCard(){
+  if(pracIdx>=pracDeck.length){showDone();return}
+  const v=pracDeck[pracIdx],total=pracDeck.length;
+  document.getElementById('fcCounter').textContent=`${pracIdx+1}/${total}`;
+  document.getElementById('fcFill').style.width=`${(pracIdx/total)*100}%`;
+  document.getElementById('fcScore').textContent=`✓ ${pracScore}`;
+  pracRevealed=false;pracListening=false;
+  const showDe=pracDir==='de-zh';
+  const zh=v.isDeToZh?v.trans:v.orig,de=v.isDeToZh?v.orig:v.trans,py=v.pinyin||(v.isDeToZh?getPinyin(v.trans):getPinyin(v.orig));
+  document.getElementById('fcLbl').textContent=showDe?'DEUTSCH – auf Chinesisch antworten':'中文 – auf Deutsch antworten';
+  const p=document.getElementById('fcPrompt');
+  if(showDe){p.className='fc-prompt-de';p.style.cssText='';p.textContent=de}
+  else{p.className='fc-prompt-zh';p.style.cssText='font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans SC",sans-serif';p.textContent=zh}
+  if(showDe){
+    document.getElementById('fcA1').className='fc-a-zh';document.getElementById('fcA1').style.cssText='font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans SC",sans-serif;font-size:2.5rem;font-weight:500';document.getElementById('fcA1').textContent=zh;
+    document.getElementById('fcA2').textContent=py;document.getElementById('fcA2').style.display=py?'block':'none';
+    document.getElementById('fcA3').className='fc-a-de';document.getElementById('fcA3').style.cssText='';document.getElementById('fcA3').textContent=de;
+  }else{
+    document.getElementById('fcA1').className='fc-a-de';document.getElementById('fcA1').style.cssText='';document.getElementById('fcA1').textContent=de;
+    document.getElementById('fcA2').textContent='';document.getElementById('fcA2').style.display='none';
+    document.getElementById('fcA3').className='fc-a-zh';document.getElementById('fcA3').style.cssText='font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans SC",sans-serif';document.getElementById('fcA3').textContent=zh;
+  }
+  document.getElementById('fcAnswer').classList.remove('show');
+  document.getElementById('fcResult').classList.remove('show','correct','wrong');
+  document.getElementById('fcBtns').style.display='none';
+  document.getElementById('fcDone').style.display='none';
+  document.getElementById('flashcard').style.display='flex';
+  document.getElementById('fcInputRow').style.display='flex';
+  document.getElementById('fcInterim').textContent='';
+  document.getElementById('fcMicBtn').classList.remove('listening');
+  // Update mic lang label
+  const micBtn=document.getElementById('fcMicBtn');
+  micBtn.title=showDe?'Auf Chinesisch sprechen':'Auf Deutsch sprechen';
+}
+
+// ─── PRACTICE SPEECH ───
+function startPracSpeech(){
+  if(!SR){alert('Spracherkennung nur in Chrome verfügbar.');return}
+  if(pracListening){if(pracRec)pracRec.stop();return}
+  const showDe=pracDir==='de-zh';
+  const lang=showDe?'zh-CN':'de-DE';
+  pracRec=new SR();
+  pracRec.lang=lang;pracRec.continuous=false;pracRec.interimResults=true;pracRec.maxAlternatives=1;
+  pracRec.onstart=()=>{
+    pracListening=true;
+    document.getElementById('fcMicBtn').classList.add('listening');
+    document.getElementById('fcInterim').textContent='…';
+  };
+  pracRec.onresult=(e)=>{
+    let it='',fn='';
+    for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?fn+=t:it+=t}
+    document.getElementById('fcInterim').textContent=it||fn||'…';
+    if(fn)checkPracAnswer(fn.trim());
+  };
+  pracRec.onerror=(e)=>{
+    stopPracListening();
+    if(e.error==='not-allowed')document.getElementById('fcInterim').textContent='Mikrofonzugriff verweigert';
+    else document.getElementById('fcInterim').textContent='Fehler: '+e.error;
+  };
+  pracRec.onend=()=>stopPracListening();
+  pracRec.start();
+}
+
+function stopPracListening(){
+  pracListening=false;
+  document.getElementById('fcMicBtn').classList.remove('listening');
+}
+
+// ─── ANSWER CHECK ───
+function normAns(s){
+  return s.replace(/[。！？，、·\s\.!\?,;；：:""''「」『』【】\(\)（）]/g,'').toLowerCase();
+}
+function checkPracAnswer(spoken){
+  stopPracListening();
+  const v=pracDeck[pracIdx];
+  const showDe=pracDir==='de-zh';
+  const expected=showDe?(v.isDeToZh?v.trans:v.orig):(v.isDeToZh?v.orig:v.trans);
+  const sp=normAns(spoken),ex=normAns(expected);
+  // Check correctness: exact, contains, or >70% char overlap
+  const correct=sp===ex||sp.includes(ex)||ex.includes(sp)||charSimilarity(sp,ex)>=0.72;
+  showPracResult(spoken,expected,correct);
+}
+
+function charSimilarity(a,b){
+  if(!a||!b)return 0;
+  const shorter=a.length<b.length?a:b, longer=a.length<b.length?b:a;
+  let matches=0;
+  for(const c of shorter){if(longer.includes(c))matches++}
+  return matches/longer.length;
+}
+
+function showPracResult(spoken,expected,correct){
+  pracRevealed=true;
+  document.getElementById('fcInputRow').style.display='none';
+  document.getElementById('fcInterim').textContent='';
+  // Show answer
+  document.getElementById('fcAnswer').classList.add('show');
+  if(soundOn){
+    const v=pracDeck[pracIdx];
+    const zhText=v.isDeToZh?v.trans:v.orig;
+    speakText(zhText,'zh-CN');
+  }
+  // Show result
+  const res=document.getElementById('fcResult');
+  res.className='fc-result show '+(correct?'correct':'wrong');
+  document.getElementById('fcResultIcon').textContent=correct?'✓ Richtig!':'✗ Nicht ganz';
+  document.getElementById('fcResultSpoken').innerHTML='Gehört: <span>'+spoken+'</span>';
+  if(!correct)document.getElementById('fcResultCorrect').innerHTML='Richtig wäre: <span>'+expected+'</span>';
+  else document.getElementById('fcResultCorrect').textContent='';
+  if(correct)pracScore++;
+  // Auto-advance on correct after 1.8s, manual on wrong
+  document.getElementById('fcBtns').style.display='grid';
+  document.getElementById('fcBtns').innerHTML=correct
+    ?`<button class="fc-btn fc-know" style="grid-column:1/-1" onclick="nextCard(false)">Weiter →</button>`
+    :`<button class="fc-btn fc-again" onclick="nextCard(false)">Nochmal</button><button class="fc-btn fc-know" onclick="nextCard(false)">Weiter →</button>`;
+  if(correct)setTimeout(()=>{ if(pracRevealed&&document.getElementById('fcWrap').style.display!=='none')nextCard(false) },2000);
+}
+
+function revealCard(){
+  if(pracRevealed)return;pracRevealed=true;
+  if(pracRec){try{pracRec.stop()}catch(e){}}
+  document.getElementById('fcInputRow').style.display='none';
+  document.getElementById('fcInterim').textContent='';
+  document.getElementById('fcAnswer').classList.add('show');
+  document.getElementById('fcResult').classList.remove('show','correct','wrong');
+  document.getElementById('fcBtns').style.display='grid';
+  document.getElementById('fcBtns').innerHTML=`<button class="fc-btn fc-again" onclick="nextCard(false)">✗ Nochmal</button><button class="fc-btn fc-know" onclick="nextCard(true)">✓ Gewusst</button>`;
+  if(soundOn){const v=pracDeck[pracIdx];speakText(v.isDeToZh?v.trans:v.orig,'zh-CN')}
+}
+
+function nextCard(k){pracRevealed=false;pracIdx++;showCard()}
+
+function showDone(){
+  document.getElementById('flashcard').style.display='none';
+  document.getElementById('fcBtns').style.display='none';
+  document.getElementById('fcResult').classList.remove('show','correct','wrong');
+  document.getElementById('fcDone').style.display='flex';
+  const pct=Math.round((pracScore/pracDeck.length)*100);
+  document.getElementById('fcScoreBig').textContent=`${pracScore}/${pracDeck.length}`;
+  document.getElementById('fcScoreLbl').textContent=pct>=80?'Ausgezeichnet! 🌟':pct>=60?'Gut gemacht! 👍':'Weiter üben! 💪';
+  document.getElementById('fcFill').style.width='100%';
+}
+function speakText(text,lang){
+  if(!soundOn||!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=.88;
+  const vv=window.speechSynthesis.getVoices();
+  const m=vv.find(v=>v.lang.startsWith(lang.split('-')[0])&&v.localService)||vv.find(v=>v.lang.startsWith(lang.split('-')[0]));
+  if(m)u.voice=m;window.speechSynthesis.speak(u);
+}
+if(window.speechSynthesis){window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();window.speechSynthesis.getVoices()}
+
+updateBadge();
+renderGrammar();
+</script>
+</body>
+</html>
