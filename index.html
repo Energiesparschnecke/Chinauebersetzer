@@ -12,8 +12,7 @@ body { font-family: -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-ser
 </style>
 <!-- pinyinPro via jsdelivr (hat China-CDN-Mirror) -->
 <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3/dist/index.min.js"></script>
-<!-- Tesseract.js für Chinesische Schriftzeichenerkennung (OCR) -->
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<!-- OCR via ocr.space API (kein lokaler Download nötig → funktioniert auf Handy) -->
 <!-- PWA -->
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#1a1410">
@@ -145,6 +144,67 @@ header{display:flex;align-items:center;justify-content:space-between;padding:1re
 .ocr-live-placeholder{font-size:.88rem;color:var(--text-faint)}
 .ocr-live-actions{display:flex;gap:.5rem;margin-top:.3rem}
 .ocr-stop-btn{background:none;border:1px solid #e8c0c0;color:#a04040;border-radius:20px;padding:.28rem .75rem;font-size:.72rem;cursor:pointer}
+
+/* BATCH OCR */
+.batch-pick-btn{display:flex;align-items:center;justify-content:center;gap:.6rem;border:2px dashed var(--border);border-radius:12px;padding:1.4rem;cursor:pointer;transition:all .2s;color:var(--text-soft);font-size:.92rem;background:var(--bg);width:100%}
+.batch-pick-btn:hover{border-color:var(--teal);color:var(--teal);background:var(--teal-light)}
+.batch-pick-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.batch-queue{display:flex;flex-direction:column;gap:.55rem}
+.bq-item{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:.8rem 1rem;display:flex;flex-direction:column;gap:.45rem}
+.bq-header{display:flex;align-items:center;gap:.55rem}
+.bq-name{font-size:.78rem;color:var(--text-soft);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'SF Mono','Consolas',monospace}
+.bq-badge{font-size:.72rem;font-family:'SF Mono','Consolas',monospace;padding:.15rem .48rem;border-radius:20px;flex-shrink:0}
+.bq-badge.pending{background:var(--bg);color:var(--text-faint)}
+.bq-badge.running{background:var(--teal-light);color:var(--teal)}
+.bq-badge.done{background:var(--green-light);color:var(--green)}
+.bq-badge.error{background:#fdf0f0;color:#a04040}
+.bq-text{font-family:'PingFang SC','Microsoft YaHei UI','Noto Sans SC',sans-serif;font-size:1.5rem;font-weight:500;color:var(--text);word-break:break-all;padding:.15rem 0}
+.bq-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.bq-act-btn{background:var(--teal);color:white;border:none;border-radius:8px;padding:.32rem .8rem;font-size:.78rem;font-weight:600;cursor:pointer}
+.bq-act-btn.sec{background:var(--bg);border:1px solid var(--border);color:var(--text-soft)}
+.bq-act-btn.gram{background:var(--orange-light);border:1px solid #e8b87a;color:var(--orange)}
+.bq-act-btn:hover{opacity:.82}
+.batch-all-btn{background:var(--green);color:white;border:none;border-radius:10px;padding:.6rem 1.2rem;font-size:.88rem;font-weight:600;cursor:pointer;display:none;align-self:flex-start}
+.batch-all-btn.show{display:block}
+/* OCR SAVE MINI */
+.ocr-save-panel{background:var(--green-light);border:1px solid var(--green);border-radius:10px;padding:.75rem 1rem;display:none;flex-direction:column;gap:.5rem;margin-top:.2rem}
+.ocr-save-panel.show{display:flex}
+.ocr-save-hint{font-size:.78rem;color:var(--green);font-family:'SF Mono','Consolas',monospace;letter-spacing:.05em}
+.ocr-save-de{width:100%;padding:.5rem .75rem;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:.95rem;color:var(--text)}
+.ocr-save-de:focus{outline:none;border-color:var(--green)}
+.ocr-save-row{display:flex;gap:.4rem}
+.ocr-save-confirm{background:var(--green);color:white;border:none;border-radius:8px;padding:.45rem 1rem;font-size:.85rem;font-weight:600;cursor:pointer}
+.ocr-save-cancel{background:none;border:1px solid var(--border);color:var(--text-soft);border-radius:8px;padding:.45rem .8rem;font-size:.85rem;cursor:pointer}
+/* GRAMMAR ANALYZE */
+.ocr-gram-btn{background:var(--orange-light);border:1.5px solid #e8b87a;color:var(--orange);border-radius:10px;padding:.5rem 1rem;font-size:.85rem;font-weight:600;cursor:pointer}
+.ocr-gram-btn:hover{opacity:.85}
+.ocr-gram-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem 1.2rem;display:none;flex-direction:column;gap:.65rem;margin-top:.2rem}
+.ocr-gram-panel.show{display:flex}
+.ocr-gram-hits{display:flex;flex-direction:column;gap:.4rem}
+.ocr-gram-hit{background:var(--orange-light);border-left:3px solid var(--orange);border-radius:0 8px 8px 0;padding:.5rem .75rem;font-size:.88rem;color:var(--text);line-height:1.5}
+.ocr-gram-hit-char{font-size:1.2rem;font-weight:700;color:var(--orange);margin-right:.35rem}
+.ocr-gram-none{font-size:.88rem;color:var(--text-faint);font-style:italic}
+.ocr-gram-notes-lbl{font-size:.72rem;color:var(--text-soft);font-family:'SF Mono','Consolas',monospace;letter-spacing:.08em;text-transform:uppercase}
+.ocr-gram-notes-area{width:100%;min-height:60px;padding:.55rem .75rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.9rem;color:var(--text);resize:vertical;font-family:-apple-system,'Segoe UI',sans-serif;line-height:1.5}
+.ocr-gram-notes-area:focus{outline:none;border-color:var(--orange)}
+.ocr-gram-save{background:var(--orange);color:white;border:none;border-radius:8px;padding:.45rem 1rem;font-size:.85rem;font-weight:600;cursor:pointer;align-self:flex-start}
+.ocr-gram-save:hover{opacity:.88}
+/* GRAMMAR NOTES IN GRAMMAR PAGE */
+.gram-notes-sep{display:flex;align-items:center;gap:.75rem;margin:.4rem 0}
+.gram-notes-sep-line{flex:1;height:1px;background:var(--border)}
+.gram-notes-sep-lbl{font-size:.72rem;font-family:'SF Mono','Consolas',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--text-soft);white-space:nowrap}
+.gram-note-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.6rem;box-shadow:var(--shadow)}
+.gnc-zh{font-family:'PingFang SC','Microsoft YaHei UI','Noto Sans SC',sans-serif;font-size:1.5rem;font-weight:500;color:var(--text);word-break:break-all}
+.gnc-hits{display:flex;flex-direction:column;gap:.35rem}
+.gnc-hit{background:var(--orange-light);border-left:3px solid var(--orange);border-radius:0 6px 6px 0;padding:.4rem .65rem;font-size:.85rem;color:var(--text);line-height:1.45}
+.gnc-notes-area{width:100%;min-height:55px;padding:.5rem .7rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.88rem;color:var(--text);resize:vertical;font-family:-apple-system,'Segoe UI',sans-serif;line-height:1.5}
+.gnc-notes-area:focus{outline:none;border-color:var(--orange)}
+.gnc-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+.gnc-ts{font-size:.7rem;color:var(--text-faint);font-family:'SF Mono','Consolas',monospace}
+.gnc-btns{display:flex;gap:.35rem}
+.gnc-save{background:var(--teal);color:white;border:none;border-radius:8px;padding:.32rem .8rem;font-size:.78rem;font-weight:600;cursor:pointer}
+.gnc-del{background:none;border:1px solid var(--border);color:var(--text-soft);border-radius:8px;padding:.32rem .65rem;font-size:.78rem;cursor:pointer}
+.gram-notes-empty{font-size:.88rem;color:var(--text-faint);text-align:center;padding:1rem;font-style:italic}
 
 /* PINYIN INPUT */
 .py-toggle-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--card);border:1px solid var(--border);border-radius:30px;padding:.5rem 1.2rem;cursor:pointer;font-size:.88rem;color:var(--text-soft);transition:all .15s;align-self:center}
@@ -432,9 +492,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding:1re
   </button>
   <div class="ocr-area" id="ocrArea">
     <div class="ocr-lbl">Chinesische Schriftzeichen erkennen</div>
-    <div class="ocr-tabs">
-      <button class="ocr-tab active" id="ocrTabPhoto" onclick="setOcrMode('photo')">📷 Foto / Upload</button>
-      <button class="ocr-tab" id="ocrTabLive" onclick="setOcrMode('live')">🎥 Live-Kamera</button>
+    <div class="ocr-tabs" style="grid-template-columns:1fr 1fr 1fr">
+      <button class="ocr-tab active" id="ocrTabPhoto" onclick="setOcrMode('photo')">📷 Foto</button>
+      <button class="ocr-tab" id="ocrTabBatch" onclick="setOcrMode('batch')">📚 Stapel</button>
+      <button class="ocr-tab" id="ocrTabLive" onclick="setOcrMode('live')">🎥 Live</button>
     </div>
 
     <!-- FOTO MODE -->
@@ -457,14 +518,32 @@ header{display:flex;align-items:center;justify-content:space-between;padding:1re
       <img class="ocr-preview" id="ocrPreview" alt="Vorschau">
       <div class="ocr-progress" id="ocrProgress" style="display:none">
         <div class="spinner"></div>
-        <span id="ocrProgressText">Lade Erkennungsmodul…</span>
+        <span id="ocrProgressText">Erkenne Zeichen…</span>
       </div>
       <div class="ocr-result-box" id="ocrResultArea">
         <div class="ocr-lbl">Erkannter Text</div>
         <div class="ocr-result-text" id="ocrText"></div>
         <div class="ocr-btns">
           <button class="ocr-use-btn" onclick="useOcrText('photo')">→ Übersetzen</button>
+          <button class="ocr-use-btn" style="background:var(--green)" onclick="openOcrSave('photo')">＋ Speichern</button>
+          <button class="ocr-gram-btn" onclick="openOcrGram('photo')">📖 Grammatik</button>
           <button class="ocr-copy-btn" onclick="copyOcrText()">Kopieren</button>
+        </div>
+        <!-- Save mini-form -->
+        <div class="ocr-save-panel" id="ocrSavePanel">
+          <div class="ocr-save-hint">Übersetzung (Deutsch) – wird automatisch geladen:</div>
+          <input class="ocr-save-de" id="ocrSaveDe" placeholder="Lade Übersetzung…" />
+          <div class="ocr-save-row">
+            <button class="ocr-save-confirm" onclick="confirmOcrSave()">✓ Speichern</button>
+            <button class="ocr-save-cancel" onclick="closeOcrSave()">Abbrechen</button>
+          </div>
+        </div>
+        <!-- Grammar panel -->
+        <div class="ocr-gram-panel" id="ocrGramPanel">
+          <div class="ocr-gram-hits" id="ocrGramHits"></div>
+          <div class="ocr-gram-notes-lbl">Eigene Anmerkungen</div>
+          <textarea class="ocr-gram-notes-area" id="ocrGramNotes" placeholder="Notizen, Eselsbrücken…"></textarea>
+          <button class="ocr-gram-save" onclick="saveGramNote('photo')">💾 Als Grammatiknotiz speichern</button>
         </div>
       </div>
     </div>
@@ -490,10 +569,31 @@ header{display:flex;align-items:center;justify-content:space-between;padding:1re
         <div class="ocr-live-placeholder" id="ocrLivePlaceholder">Kamera auf chinesischen Text richten…</div>
         <div class="ocr-live-actions" id="ocrLiveActions" style="display:none">
           <button class="ocr-use-btn" onclick="useOcrText('live')">→ Übersetzen</button>
+          <button class="ocr-use-btn" style="background:var(--green)" onclick="openOcrSave('live')">＋ Speichern</button>
+          <button class="ocr-gram-btn" onclick="openOcrGram('live')">📖 Grammatik</button>
           <button class="ocr-copy-btn" onclick="copyOcrLive()">Kopieren</button>
         </div>
       </div>
       <button class="ocr-stop-btn" onclick="stopLiveOcr()">■ Live-Kamera stoppen</button>
+    </div>
+
+    <!-- BATCH MODE -->
+    <div id="ocrBatchMode" style="display:none;flex-direction:column;gap:.85rem">
+      <label class="batch-pick-btn" for="ocrBatchInput">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Mehrere Bilder auswählen
+      </label>
+      <input type="file" id="ocrBatchInput" accept="image/*" multiple style="display:none" onchange="handleBatchFiles(this)">
+      <div class="batch-queue" id="batchQueue"></div>
+      <button class="batch-all-btn" id="batchAllBtn" onclick="saveAllBatch()">✓ Alle erkannten Texte speichern</button>
+    </div>
+
+    <!-- Live-Grammatik-Panel (außerhalb Live-Mode, damit es nicht versteckt wird) -->
+    <div class="ocr-gram-panel" id="ocrGramPanelLive">
+      <div class="ocr-gram-hits" id="ocrGramHitsLive"></div>
+      <div class="ocr-gram-notes-lbl">Eigene Anmerkungen</div>
+      <textarea class="ocr-gram-notes-area" id="ocrGramNotesLive" placeholder="Notizen, Eselsbrücken…"></textarea>
+      <button class="ocr-gram-save" onclick="saveGramNote('live')">💾 Als Grammatiknotiz speichern</button>
     </div>
   </div>
 
@@ -529,6 +629,13 @@ header{display:flex;align-items:center;justify-content:space-between;padding:1re
     <div class="gram-cat" onclick="setCat('satzbau',this)">Satzbau</div>
   </div>
   <div class="gram-list" id="gramList"></div>
+  <!-- Eigene Grammatiknotizen aus Screenshots -->
+  <div class="gram-notes-sep" id="gramNotesSep" style="display:none">
+    <div class="gram-notes-sep-line"></div>
+    <div class="gram-notes-sep-lbl">📸 Eigene Notizen aus Screenshots</div>
+    <div class="gram-notes-sep-line"></div>
+  </div>
+  <div id="gramNotesList"></div>
 </div>
 
 <!-- VOKABELN -->
@@ -772,6 +879,8 @@ function filterGrammar(){gramSearch=document.getElementById('gramSearch').value;
 
 // ═══ OCR – FOTO + LIVE KAMERA ═══
 let ocrMode='photo', ocrStream=null, ocrInterval=null, ocrBusy=false, ocrLiveText='';
+let ocrSaveSource='photo'; // which source triggered the save panel
+let gramNotes=JSON.parse(localStorage.getItem('gram_notes_zh')||'[]');
 
 function toggleOcr(){
   const a=document.getElementById('ocrArea');
@@ -783,13 +892,20 @@ function toggleOcr(){
 function setOcrMode(mode){
   ocrMode=mode;
   document.getElementById('ocrTabPhoto').classList.toggle('active',mode==='photo');
+  document.getElementById('ocrTabBatch').classList.toggle('active',mode==='batch');
   document.getElementById('ocrTabLive').classList.toggle('active',mode==='live');
   document.getElementById('ocrPhotoMode').style.display=mode==='photo'?'flex':'none';
   document.getElementById('ocrPhotoMode').style.flexDirection='column';
   document.getElementById('ocrPhotoMode').style.gap='.8rem';
+  document.getElementById('ocrBatchMode').style.display=mode==='batch'?'flex':'none';
+  document.getElementById('ocrBatchMode').style.flexDirection='column';
   document.getElementById('ocrLiveMode').style.display=mode==='live'?'flex':'none';
   if(mode==='live')startLiveOcr();
   else stopLiveOcr();
+  // Close panels on tab switch
+  document.getElementById('ocrSavePanel').classList.remove('show');
+  document.getElementById('ocrGramPanel').classList.remove('show');
+  document.getElementById('ocrGramPanelLive').classList.remove('show');
 }
 
 // ── IMAGE PREPROCESSING ──
@@ -808,41 +924,68 @@ function cleanOcrText(raw){
   return raw.replace(/[^\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f\uff00-\uffef\u2e80-\u2eff\u31c0-\u31ef]/g,'').trim();
 }
 
-// ── PHOTO MODE ──
+// ── BASE64 HELPER ──
+function fileToBase64(file){
+  return new Promise((res,rej)=>{
+    const reader=new FileReader();
+    reader.onload=e=>res(e.target.result);
+    reader.onerror=rej;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── PHOTO MODE (OCR via ocr.space API) ──
 async function handleOcrFile(input){
   const file=input.files[0];if(!file)return;
+  // Reset input so same file can be selected again (Android fix)
+  input.value='';
   const prev=document.getElementById('ocrPreview');
   prev.src=URL.createObjectURL(file);prev.classList.add('show');
   document.getElementById('ocrResultArea').classList.remove('show');
   document.getElementById('ocrProgress').style.display='flex';
-  document.getElementById('ocrProgressText').textContent='Bereite Bild vor…';
+  document.getElementById('ocrProgressText').textContent='Erkenne Zeichen…';
   try{
-    // Preprocess via canvas
-    const img=new Image();
-    img.src=prev.src;
-    await new Promise(r=>{img.onload=r});
-    const canvas=document.createElement('canvas');
-    const scale=Math.min(1,1200/Math.max(img.width,img.height));
-    canvas.width=img.width*scale;canvas.height=img.height*scale;
-    const ctx=canvas.getContext('2d');
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    preprocessCanvas(canvas);
-    document.getElementById('ocrProgressText').textContent='Erkenne Zeichen…';
-    const result=await Tesseract.recognize(canvas,'chi_sim',{
-      logger:m=>{if(m.status==='recognizing text')document.getElementById('ocrProgressText').textContent='Erkenne… '+Math.round(m.progress*100)+'%'}
-    });
-    const raw=result.data.text;
+    // Resize large images to max 1MB for API
+    const base64=await resizeAndBase64(file,1400);
+    const fd=new FormData();
+    fd.append('base64Image',base64);
+    fd.append('language','chs');
+    fd.append('apikey','helloworld');
+    fd.append('OCREngine','2');
+    fd.append('isCreateSearchablePDF','false');
+    const res=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:fd});
+    const data=await res.json();
+    if(data.IsErroredOnProcessing)throw new Error(data.ErrorMessage?.[0]||'OCR-Fehler');
+    const raw=data.ParsedResults?.[0]?.ParsedText||'';
     const cleaned=cleanOcrText(raw);
-    // Also try to keep some non-CJK if CJK result is empty
-    const fallback=raw.replace(/[\n\r]+/g,' ').trim();
-    const text=cleaned||fallback;
+    const text=cleaned||raw.replace(/[\n\r]+/g,' ').trim();
     document.getElementById('ocrProgress').style.display='none';
-    if(!text){document.getElementById('ocrProgressText').textContent='Kein Text erkannt. Bitte deutlicheres Foto.';document.getElementById('ocrProgress').style.display='flex';return}
+    if(!text){
+      document.getElementById('ocrProgressText').textContent='Kein Text erkannt – deutlicheres Foto versuchen.';
+      document.getElementById('ocrProgress').style.display='flex';return;
+    }
     document.getElementById('ocrText').textContent=text;
     document.getElementById('ocrResultArea').classList.add('show');
   }catch(e){
     document.getElementById('ocrProgressText').textContent='Fehler: '+e.message;
   }
+}
+
+// ── RESIZE + BASE64 (hält Dateigröße unter 1MB für OCR.space) ──
+function resizeAndBase64(file,maxPx){
+  return new Promise((res,rej)=>{
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const scale=Math.min(1,maxPx/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');
+      c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      res(c.toDataURL('image/jpeg',0.88));
+    };
+    img.onerror=rej;img.src=url;
+  });
 }
 
 function copyOcrText(){
@@ -881,28 +1024,32 @@ async function captureLiveFrame(){
   const video=document.getElementById('ocrVideo');
   if(!video||!video.videoWidth)return;
   const vw=video.videoWidth,vh=video.videoHeight;
-  // Crop center area (where scan frame is)
   const cropW=Math.floor(vw*0.75),cropH=Math.floor(vh*0.45);
   const cropX=Math.floor((vw-cropW)/2),cropY=Math.floor((vh-cropH)/2);
   const canvas=document.getElementById('ocrCanvas');
   canvas.width=cropW;canvas.height=cropH;
   const ctx=canvas.getContext('2d');
   ctx.drawImage(video,cropX,cropY,cropW,cropH,0,0,cropW,cropH);
-  preprocessCanvas(canvas);
   ocrBusy=true;
   document.getElementById('ocrLiveStatus').textContent='Analysiere…';
   document.getElementById('ocrLiveDot').style.background='var(--teal)';
   try{
-    const result=await Tesseract.recognize(canvas,'chi_sim');
-    const cleaned=cleanOcrText(result.data.text);
-    const conf=result.data.confidence;
+    const base64=canvas.toDataURL('image/jpeg',0.82);
+    const fd=new FormData();
+    fd.append('base64Image',base64);
+    fd.append('language','chs');
+    fd.append('apikey','helloworld');
+    fd.append('OCREngine','2');
+    const res=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:fd});
+    const data=await res.json();
+    const cleaned=cleanOcrText(data.ParsedResults?.[0]?.ParsedText||'');
     if(cleaned&&cleaned.length>=1){
       ocrLiveText=cleaned;
       document.getElementById('ocrLiveZh').textContent=cleaned;
       document.getElementById('ocrLivePlaceholder').style.display='none';
       document.getElementById('ocrLiveActions').style.display='flex';
-      document.getElementById('ocrLiveStatus').textContent='Erkannt ('+(conf>60?'gut':'unsicher')+')';
-    } else {
+      document.getElementById('ocrLiveStatus').textContent='Erkannt';
+    }else{
       document.getElementById('ocrLiveStatus').textContent='Text in den Rahmen halten…';
     }
   }catch(e){
@@ -914,6 +1061,270 @@ async function captureLiveFrame(){
 
 function copyOcrLive(){
   navigator.clipboard?.writeText(ocrLiveText).catch(()=>{});
+}
+
+// ─── OCR → VOKABELN SPEICHERN ───
+function getOcrText(source){
+  return source==='live'?ocrLiveText:(document.getElementById('ocrText')?.textContent?.trim()||'');
+}
+
+async function openOcrSave(source){
+  ocrSaveSource=source;
+  const text=getOcrText(source);
+  if(!text)return;
+  // Only photo mode has the panel inline; live uses same panel logic via shared state
+  const panel=document.getElementById('ocrSavePanel');
+  const deInput=document.getElementById('ocrSaveDe');
+  panel.classList.add('show');
+  deInput.value='Lade…';
+  try{
+    const res=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair=zh|de');
+    const data=await res.json();
+    deInput.value=data.responseStatus===200?(data.responseData?.translatedText||''):'';
+  }catch(e){deInput.value='';}
+  deInput.focus();
+  deInput.select();
+}
+
+function closeOcrSave(){document.getElementById('ocrSavePanel').classList.remove('show')}
+
+function confirmOcrSave(){
+  const zh=getOcrText(ocrSaveSource);
+  const de=document.getElementById('ocrSaveDe').value.trim();
+  if(!zh)return;
+  if(!vocab.some(v=>v.orig===zh)){
+    vocab.unshift({orig:zh,trans:de,isDeToZh:false,pinyin:'',id:Date.now()});
+    saveVocab();
+  }
+  closeOcrSave();
+  // Brief success feedback
+  const btn=document.querySelector('.ocr-save-confirm');
+  if(btn){btn.textContent='✓ Gespeichert!';setTimeout(()=>btn.textContent='✓ Speichern',1500)}
+}
+
+// ─── OCR → GRAMMATIKANALYSE ───
+function detectGrammarPatterns(zhText){
+  // Match grammar patterns that appear in the text
+  return GRAMMAR.filter(g=>{
+    const chars=g.char.replace(/[/…·、]/g,' ').split(/\s+/).filter(Boolean);
+    return chars.some(c=>c.length>0&&zhText.includes(c));
+  });
+}
+
+function openOcrGram(source){
+  const text=getOcrText(source);
+  if(!text)return;
+  const panelId=source==='live'?'ocrGramPanelLive':'ocrGramPanel';
+  const hitsId=source==='live'?'ocrGramHitsLive':'ocrGramHits';
+  const panel=document.getElementById(panelId);
+  const hitsEl=document.getElementById(hitsId);
+  panel.classList.toggle('show');
+  if(!panel.classList.contains('show'))return;
+  // Run pattern detection
+  const matches=detectGrammarPatterns(text);
+  if(matches.length===0){
+    hitsEl.innerHTML='<div class="ocr-gram-none">Keine bekannten Grammatikmuster erkannt – trotzdem Notiz anlegen?</div>';
+  }else{
+    hitsEl.innerHTML=matches.map(g=>`
+      <div class="ocr-gram-hit">
+        <span class="ocr-gram-hit-char">${g.char}</span>
+        <strong>${g.title.split('–')[0].trim()}</strong> – ${g.title.split('–')[1]?.trim()||''}
+      </div>`).join('');
+  }
+}
+
+function saveGramNote(source){
+  const panelId=source==='live'?'ocrGramPanelLive':'ocrGramPanel';
+  const notesId=source==='live'?'ocrGramNotesLive':'ocrGramNotes';
+  const text=getOcrText(source);
+  if(!text)return;
+  const matches=detectGrammarPatterns(text);
+  const userNotes=document.getElementById(notesId).value.trim();
+  const note={
+    id:Date.now(),
+    zh:text,
+    hits:matches.map(g=>({char:g.char,title:g.title})),
+    notes:userNotes,
+    ts:Date.now()
+  };
+  gramNotes.unshift(note);
+  localStorage.setItem('gram_notes_zh',JSON.stringify(gramNotes));
+  renderGrammarNotes();
+  document.getElementById(panelId).classList.remove('show');
+  document.getElementById(notesId).value='';
+  // Navigate to grammar page to show the new note
+  showPage('grammar');
+}
+
+function deleteGramNote(id){
+  gramNotes=gramNotes.filter(n=>n.id!==id);
+  localStorage.setItem('gram_notes_zh',JSON.stringify(gramNotes));
+  renderGrammarNotes();
+}
+
+function saveGramNoteText(id){
+  const ta=document.getElementById('gnt_'+id);
+  if(!ta)return;
+  const note=gramNotes.find(n=>n.id===id);
+  if(note){note.notes=ta.value;localStorage.setItem('gram_notes_zh',JSON.stringify(gramNotes));}
+  const btn=ta.nextElementSibling?.querySelector('.gnc-save');
+  if(btn){btn.textContent='✓ Gespeichert';setTimeout(()=>btn.textContent='Speichern',1500)}
+}
+
+function renderGrammarNotes(){
+  const sep=document.getElementById('gramNotesSep');
+  const list=document.getElementById('gramNotesList');
+  if(!gramNotes.length){sep.style.display='none';list.innerHTML='';return}
+  sep.style.display='flex';
+  list.innerHTML=gramNotes.map(n=>{
+    const d=new Date(n.ts);
+    const ds=d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const hitsHtml=n.hits.length
+      ?n.hits.map(h=>`<div class="gnc-hit"><span style="font-size:1rem;font-weight:700;color:var(--orange);margin-right:.3rem">${h.char}</span>${h.title}</div>`).join('')
+      :'<div style="font-size:.82rem;color:var(--text-faint);font-style:italic">Keine Muster erkannt</div>';
+    return `<div class="gram-note-card">
+      <div class="gnc-zh">${n.zh}</div>
+      <div class="gnc-hits">${hitsHtml}</div>
+      <div class="ocr-gram-notes-lbl">Eigene Anmerkungen</div>
+      <textarea class="gnc-notes-area" id="gnt_${n.id}" placeholder="Notizen hier…">${n.notes||''}</textarea>
+      <div class="gnc-footer">
+        <span class="gnc-ts">${ds}</span>
+        <div class="gnc-btns">
+          <button class="gnc-save" onclick="saveGramNoteText(${n.id})">Speichern</button>
+          <button class="gnc-del" onclick="deleteGramNote(${n.id})">Löschen</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── STAPELVERARBEITUNG ───
+let batchItems=[]; // [{id, name, status, text}]
+
+async function handleBatchFiles(input){
+  const files=Array.from(input.files);
+  if(!files.length)return;
+  input.value='';
+  batchItems=files.map((f,i)=>({id:i,name:f.name,status:'pending',text:'',file:f}));
+  renderBatchQueue();
+  document.getElementById('batchAllBtn').classList.remove('show');
+  // Process sequentially
+  for(let item of batchItems){
+    item.status='running';renderBatchQueue();
+    try{
+      const base64=await resizeAndBase64(item.file,1400);
+      const fd=new FormData();
+      fd.append('base64Image',base64);
+      fd.append('language','chs');
+      fd.append('apikey','helloworld');
+      fd.append('OCREngine','2');
+      const res=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:fd});
+      const data=await res.json();
+      if(data.IsErroredOnProcessing)throw new Error('OCR-Fehler');
+      const raw=data.ParsedResults?.[0]?.ParsedText||'';
+      const cleaned=cleanOcrText(raw);
+      item.text=cleaned||raw.replace(/[\n\r]+/g,' ').trim();
+      item.status=item.text?'done':'error';
+      if(!item.text)item.error='Kein Text erkannt';
+    }catch(e){
+      item.status='error';item.error=e.message;
+    }
+    renderBatchQueue();
+  }
+  // Show "Alle speichern" if any done
+  if(batchItems.some(i=>i.status==='done'))document.getElementById('batchAllBtn').classList.add('show');
+}
+
+function renderBatchQueue(){
+  const q=document.getElementById('batchQueue');
+  const icons={pending:'⏳',running:'🔄',done:'✓',error:'✗'};
+  const labels={pending:'Wartet',running:'Erkenne…',done:'Erkannt',error:'Fehler'};
+  q.innerHTML=batchItems.map(item=>`
+    <div class="bq-item">
+      <div class="bq-header">
+        <span style="font-size:1rem">${icons[item.status]}</span>
+        <span class="bq-name">${esc(item.name)}</span>
+        <span class="bq-badge ${item.status}">${labels[item.status]}</span>
+      </div>
+      ${item.status==='done'?`<div class="bq-text">${esc(item.text)}</div>
+        <div class="bq-actions">
+          <button class="bq-act-btn" onclick="batchTranslate(${item.id})">→ Übersetzen</button>
+          <button class="bq-act-btn sec" onclick="batchSave(${item.id})">＋ Speichern</button>
+          <button class="bq-act-btn gram" onclick="batchGram(${item.id})">📖 Grammatik</button>
+        </div>`:''}
+      ${item.status==='error'?`<div style="font-size:.8rem;color:#a04040">${esc(item.error||'Fehler')}</div>`:''}
+      <div class="ocr-gram-panel" id="bqGram${item.id}">
+        <div class="ocr-gram-hits" id="bqGramHits${item.id}"></div>
+        <div class="ocr-gram-notes-lbl">Eigene Anmerkungen</div>
+        <textarea class="ocr-gram-notes-area" id="bqGramNotes${item.id}" placeholder="Notizen…"></textarea>
+        <button class="ocr-gram-save" onclick="batchSaveGram(${item.id})">💾 Notiz speichern</button>
+      </div>
+    </div>`).join('');
+}
+
+function batchTranslate(id){
+  const item=batchItems.find(i=>i.id===id);if(!item||!item.text)return;
+  stopLiveOcr();
+  document.getElementById('ocrArea').classList.remove('show');
+  doTranslate(item.text,'zh-CN');
+  showPage('translate');
+}
+
+async function batchSave(id){
+  const item=batchItems.find(i=>i.id===id);if(!item||!item.text)return;
+  if(vocab.some(v=>v.orig===item.text))return;
+  let de='';
+  try{
+    const res=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(item.text)+'&langpair=zh|de');
+    const data=await res.json();
+    if(data.responseStatus===200)de=data.responseData?.translatedText||'';
+  }catch(e){}
+  vocab.unshift({orig:item.text,trans:de,isDeToZh:false,pinyin:'',id:Date.now()});
+  saveVocab();
+  // Visual feedback
+  const allBtns=document.querySelectorAll(`#batchQueue .bq-item:nth-child(${id+1}) .bq-act-btn.sec`);
+  allBtns.forEach(b=>{b.textContent='✓ Gespeichert';b.disabled=true});
+}
+
+function batchGram(id){
+  const item=batchItems.find(i=>i.id===id);if(!item||!item.text)return;
+  const panel=document.getElementById('bqGram'+id);
+  const hitsEl=document.getElementById('bqGramHits'+id);
+  panel.classList.toggle('show');
+  if(!panel.classList.contains('show'))return;
+  const matches=detectGrammarPatterns(item.text);
+  hitsEl.innerHTML=matches.length
+    ?matches.map(g=>`<div class="ocr-gram-hit"><span class="ocr-gram-hit-char">${g.char}</span><strong>${g.title.split('–')[0].trim()}</strong></div>`).join('')
+    :'<div class="ocr-gram-none">Keine Muster erkannt</div>';
+}
+
+function batchSaveGram(id){
+  const item=batchItems.find(i=>i.id===id);if(!item||!item.text)return;
+  const matches=detectGrammarPatterns(item.text);
+  const notes=document.getElementById('bqGramNotes'+id)?.value.trim()||'';
+  const note={id:Date.now(),zh:item.text,hits:matches.map(g=>({char:g.char,title:g.title})),notes,ts:Date.now()};
+  gramNotes.unshift(note);
+  localStorage.setItem('gram_notes_zh',JSON.stringify(gramNotes));
+  renderGrammarNotes();
+  document.getElementById('bqGram'+id)?.classList.remove('show');
+  showPage('grammar');
+}
+
+async function saveAllBatch(){
+  const done=batchItems.filter(i=>i.status==='done'&&i.text&&!vocab.some(v=>v.orig===i.text));
+  for(const item of done){
+    let de='';
+    try{
+      const res=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(item.text)+'&langpair=zh|de');
+      const data=await res.json();
+      if(data.responseStatus===200)de=data.responseData?.translatedText||'';
+    }catch(e){}
+    vocab.unshift({orig:item.text,trans:de,isDeToZh:false,pinyin:'',id:Date.now()});
+  }
+  saveVocab();
+  const btn=document.getElementById('batchAllBtn');
+  btn.textContent=`✓ ${done.length} gespeichert`;
+  setTimeout(()=>{btn.textContent='✓ Alle erkannten Texte speichern';},2000);
 }
 
 function useOcrText(source){
@@ -1102,7 +1513,7 @@ function showPage(p){
   document.getElementById('nav'+m[p]).classList.add('active');
   if(p==='vocab')renderVocab();
   if(p==='practice')renderPracSetup();
-  if(p==='grammar')renderGrammar();
+  if(p==='grammar'){renderGrammar();renderGrammarNotes()}
 }
 
 // ═══ EU TRANSLATOR ═══
@@ -1635,6 +2046,7 @@ if(window.speechSynthesis){window.speechSynthesis.onvoiceschanged=()=>window.spe
 
 updateBadge();
 renderGrammar();
+renderGrammarNotes();
 </script>
 </body>
 </html>
